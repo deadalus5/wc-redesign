@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/math';
 import { BOARD_HALF } from '../game/squares';
-import { loadPbrMaterial, TILE_HEIGHT, type TextureQuality } from './board';
+import { softenFrame, loadPbrMaterial, TILE_HEIGHT, type TextureQuality } from './board';
 const FRAME_WIDTH = 0.55;
 const STEP_HEIGHT = 0.22;
 /** Height of the hall floor relative to the top of the board. */
@@ -187,6 +187,7 @@ export async function createHall(quality: TextureQuality = {}): Promise<Hall> {
     loadPbrMaterial('monastery_stone_floor', 'polyhaven', { color: 0x6a665f }, quality),
     loadPbrMaterial('medieval_blocks_05', 'polyhaven', { color: 0x8a847c }, quality),
   ]);
+  softenFrame(frameMat);
   const group = new THREE.Group();
   group.name = 'hall';
 

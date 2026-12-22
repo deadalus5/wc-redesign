@@ -65,7 +65,20 @@ export interface BoardMaterials {
 const FIGURE_LIGHT = 'getDirectionalLightInfo( directionalLight, directLight );';
 const FIGURE_LIGHT_ON_BOARD = 0.35;
 
+function lessFigureLight(): string {
+  const lights = THREE.ShaderChunk.lights_fragment_begin;
+  if (!lights.includes(FIGURE_LIGHT)) throw new Error('board material: directional lights not found in lights_fragment_begin');
+  return lights.replace(FIGURE_LIGHT, `${FIGURE_LIGHT}\n\t\tdirectLight.color *= ${FIGURE_LIGHT_ON_BOARD.toFixed(3)};`);
+}
+
 const DIRECT_SPECULAR = 'vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );';
+
+/** The lights' own highlights computed for stone at least this rough. */
+function rougherHighlights(floor: number): string {
+  const pars = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!pars.includes(DIRECT_SPECULAR)) throw new Error('board material: direct specular line not found in lights_physical_pars_fragment');
+  return pars.replace(DIRECT_SPECULAR, `PhysicalMaterial boardDirect = material;\n\tboardDirect.roughness = max( material.roughness, ${floor.toFixed(3)} );\n\tvec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, boardDirect );`);
+}
 
 /**
  * Polished stone mirrors a point light as a pinprick thousands of times brighter than
@@ -78,10 +91,6 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
     const need = (src: string, token: string): void => {
       if (!src.includes(token)) throw new Error(`board material: shader chunk ${token} not found`);
     };
-    const pars = THREE.ShaderChunk.lights_physical_pars_fragment;
-    const lights = THREE.ShaderChunk.lights_fragment_begin;
-    need(pars, DIRECT_SPECULAR);
-    need(lights, FIGURE_LIGHT);
     need(shader.fragmentShader, '#include <lights_fragment_begin>');
     need(shader.fragmentShader, '#include <lights_physical_pars_fragment>');
     need(shader.fragmentShader, '#include <lights_fragment_end>');
@@ -98,9 +107,9 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
       .replace('#include <common>', '#include <common>\nuniform sampler2D tReflection;\nuniform float uReflection;\nvarying vec4 vReflection;')
       .replace(
         '#include <lights_physical_pars_fragment>',
-        pars.replace(DIRECT_SPECULAR, `PhysicalMaterial boardDirect = material;\n\tboardDirect.roughness = max( material.roughness, ${floor.toFixed(3)} );\n\tvec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, boardDirect );`),
+        rougherHighlights(floor),
       )
-      .replace('#include <lights_fragment_begin>', lights.replace(FIGURE_LIGHT, `${FIGURE_LIGHT}\n\t\tdirectLight.color *= ${FIGURE_LIGHT_ON_BOARD.toFixed(3)};`))
+      .replace('#include <lights_fragment_begin>', lessFigureLight())
       .replace(
         '#include <lights_fragment_end>',
         /* glsl */ `#include <lights_fragment_end>
@@ -117,6 +126,23 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
       );
   };
   material.customProgramCacheKey = () => `board-v4-${floor}`;
+}
+
+/**
+ * The same for the frame round the board (which mirrors no pieces). Its rounded edges turn some
+ * part of themselves to every light in the hall, so its brightest glints are held down as well,
+ * or each would bloom into a star.
+ */
+export function softenFrame(material: THREE.MeshStandardMaterial, floor = 0.48): void {
+  material.onBeforeCompile = (shader) => {
+    const end = '#include <lights_fragment_end>';
+    if (!shader.fragmentShader.includes(end)) throw new Error(`board frame: shader chunk ${end} not found`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', rougherHighlights(floor))
+      .replace('#include <lights_fragment_begin>', lessFigureLight())
+      .replace(end, `${end}\n\treflectedLight.directSpecular /= 1.0 + 2.5 * reflectedLight.directSpecular;`);
+  };
+  material.customProgramCacheKey = () => `board-frame-v2-${floor}`;
 }
 
 export async function loadBoardMaterials(quality: TextureQuality = {}): Promise<BoardMaterials> {

@@ -155,7 +155,7 @@ ember in the eyes of a woken piece comes from the mask near by and, when a pixel
 for that, from the position of the eye itself (`uEye`).
 
 **Light** (`src/render/lighting.ts`). Two directional lights are there for the figures, the black
-army's faces above all; the board takes only a third of them (`FIGURE_LIGHT_ON_BOARD` in
+army's faces above all; the board and its frame take only a third of them (`FIGURE_LIGHT_ON_BOARD` in
 `board.ts`), or its squares drown in a sheen when seen from low down.
 
 **Posing** (`src/pieces/rig.ts`, `src/anim`). `Rig` turns parts on their joints or places them
