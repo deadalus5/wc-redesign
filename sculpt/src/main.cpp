@@ -153,7 +153,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (pos.size() < 3) {
-    printf("sculpt preview <piece> <out.png> [--views=front,quarter,side,back] [--cell=0.004] [--pose=name] [--w=420] [--h=1000] [--look=0]\n"
+    printf("sculpt preview <piece> <out.png> [--views=front,quarter,side,back] [--cell=0.004] [--pose=name|apart] [--w=420] [--h=1000] [--look=0]\n"
            "sculpt lineup <all|piece,piece> <out.png>\n");
     return 1;
   }
@@ -162,7 +162,16 @@ int main(int argc, char **argv) {
     Piece p = make(pos[1]);
     const Pose *pose = nullptr;
     std::string pn = get("pose", "");
-    if (!pn.empty()) {
+    Pose apart;
+    if (pn == "apart") {
+      // Limbs and weapons drawn off to the sides, to see what they lay on.
+      for (auto &q : p.parts) {
+        bool left = q.pivot.x > 0;
+        if (q.name == "lUpper" || q.name == "rUpper" || q.name == "lLeg" || q.name == "rLeg") apart[q.name].t = V3(left ? 0.42f : -0.42f, 0, 0);
+        else if (q.name == "sword" || q.name == "staff" || q.name == "mace" || q.name == "shield") apart[q.name].t = V3(q.pivot.x > 0.05f ? 0.9f : -0.9f, 0, 0);
+      }
+      pose = &apart;
+    } else if (!pn.empty()) {
       if (!p.poses.count(pn)) { fprintf(stderr, "no such pose: %s\n", pn.c_str()); return 1; }
       pose = &p.poses[pn];
     }

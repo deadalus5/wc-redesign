@@ -66,6 +66,10 @@ const CARVED: Partial<Record<PieceType, Record<Hand, [number, number]>>> = {
 };
 const FIST: [number, number] = [1.12, 1.42];
 const FLAT: [number, number] = [0.02, 0.06];
+/** The farthest a figure leans after its hands, radians. */
+const MOST_LEAN = 0.5;
+/** The farthest a hand slides along a staff, metres. */
+const SLIP = 0.34;
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -144,8 +148,9 @@ export type Spot = readonly [ahead: number, left: number];
 
 /** Everything one piece does in a scene, laid out in seconds from the scene's start. */
 export class Score {
-  /** While writing: where the gaits laid down so far have brought it. */
+  /** While writing: where the gaits laid down so far have brought it, and when it has stopped rocking after them. */
   here: Spot = [0, 0];
+  still = 0;
   /** How far it is from its carved pose, 0..1: the shade baked for that pose gives way as it moves. */
   readonly away = new Track([0]);
   /** Metres gone along its heading and to its left. */
@@ -170,6 +175,8 @@ export class Score {
   private readonly hands: Partial<Record<Hand, Mover>> = {};
   /** The middle of the shoulders at rest: carried things swing about it. */
   private readonly chest = new THREE.Vector3();
+  /** Which way the elbows point in the carved pose. */
+  private readonly folded: Record<Hand, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
   private readonly numbers: number[] = [0, 0, 0];
   private readonly bent = { waist: [0, 0, 0], neck: [0, 0, 0] };
   private readonly torso: number;
@@ -196,6 +203,12 @@ export class Score {
       this.tools.set(name, new Mover(from, new THREE.Vector3().subVectors(tip, from).normalize(), new THREE.Vector3(...info.face), info.stands ? STILL : REST));
     }
     for (const h of ['l', 'r'] as const) {
+      const [shoulder, elbow, wrist] = [marks[`${h}Shoulder`], marks[`${h}Elbow`], marks[`${h}Wrist`]];
+      if (shoulder && elbow && wrist) {
+        const along = _v.subVectors(wrist, shoulder).normalize();
+        const out = this.folded[h].subVectors(elbow, shoulder);
+        out.addScaledVector(along, -out.dot(along)).normalize();
+      }
       const at = marks[`${h}Grip`];
       if (at) this.hands[h] = new Mover(at, marks[`${h}Fingers`], marks[`${h}PalmOut`], REST, h === 'l' ? -1 : 1);
     }
@@ -426,11 +439,84 @@ export class Score {
     mover.motion.compose(_v.subVectors(mover.now.at, _w), mover.now.turn, ONE);
   }
 
+  /** Work out where everything carried is at `t`, and where the hands want to be. */
+  private aim(t: number): void {
+    const { rig } = this.actor;
+    for (const [name, m] of this.tools) {
+      this.settle(m, t);
+      rig.place(rig.part(name), m.motion);
+    }
+    for (const h of ['l', 'r'] as const) {
+      const m = this.hands[h];
+      if (m) this.settle(m, t);
+    }
+  }
+
+  /** What an arm is to be brought to. (The pawn's shield arm has no hand: its forearm is strapped to the shield.) */
+  private held(h: Hand): Mover | undefined {
+    return this.hands[h] ?? (h === 'l' ? this.tools.get('shield') : undefined);
+  }
+
+  /** When a hand cannot reach what it is after, the figure turns and leans after it, as anyone would. */
+  private stretch(t: number, away: number): void {
+    if (away <= 0 || !this.held('r')) return;
+    const { rig, template } = this.actor;
+    const turn = rig.turn[this.torso];
+    const { pivot } = template.parts[this.torso];
+    const stand = _t0.copy(turn);
+    const lean = _s2.set(0, 0, 0);
+    for (let pass = 0; pass < 4; pass++) {
+      let n = 0;
+      let most = 0;
+      _s3.set(0, 0, 0);
+      for (const h of ['l', 'r'] as const) {
+        const m = this.held(h);
+        if (!m) continue;
+        const by = rig.beyond(h, m.motion, _s0, _s1);
+        most = Math.max(most, by);
+        // The smallest turn about the waist that takes the shoulder that way.
+        _s0.sub(pivot);
+        _s3.addScaledVector(_v.crossVectors(_s0, _s1), 1 / _s0.lengthSq());
+        n++;
+      }
+      if (most < 0.002) break;
+      lean.addScaledVector(_s3, away / n);
+      const angle = lean.length();
+      if (angle > MOST_LEAN) lean.multiplyScalar(MOST_LEAN / angle);
+      turn.setFromAxisAngle(_v.copy(lean).normalize(), Math.min(angle, MOST_LEAN)).multiply(stand);
+      rig.begin();
+      this.aim(t);
+    }
+    for (const h of ['l', 'r'] as const) this.slip(h, t);
+  }
+
+  /** A hand on a staff that is still too far off slides along it, towards the one who holds it. */
+  private slip(h: Hand, t: number): void {
+    const m = this.hands[h];
+    const staff = this.tools.get('staff');
+    if (!m || !staff) return;
+    const { a, b } = between(m.keys, t);
+    if ((a.value.kind !== 'hold' && a.value.kind !== 'grip') || (b.value.kind !== 'hold' && b.value.kind !== 'grip')) return;
+    const by = this.actor.rig.beyond(h, m.motion, _s0, _s1);
+    if (by < 0.002) return;
+    // From the shoulder to the hand, and how far that has to come in.
+    const way = _s3.copy(m.origin).applyMatrix4(m.motion).sub(_s0);
+    const shaft = _s2.copy(staff.main).applyQuaternion(staff.now.turn);
+    const along = way.dot(shaft);
+    const far = _s1.length() > 0 ? _s1.normalize().dot(shaft) : 0;
+    // Straight along the arm it would come in by all of `by`; at an angle it has farther to go.
+    const go = -Math.sign(along) * Math.min(SLIP, by / Math.max(0.25, Math.abs(far)), Math.abs(along));
+    m.motion.elements[12] += shaft.x * go;
+    m.motion.elements[13] += shaft.y * go;
+    m.motion.elements[14] += shaft.z * go;
+  }
+
   /** Pose the piece as it is `t` seconds into the scene. */
   play(t: number): void {
     const { actor } = this;
     const { rig, template, root } = actor;
     const n = this.numbers;
+    const away = this.away.sample(t, n)[0];
     rig.begin();
     const { waist, neck } = this.bent;
     this.waist.sample(t, waist);
@@ -450,17 +536,14 @@ export class Score {
       j.shift.sample(t, n);
       rig.shift[i].set(n[0], n[1], n[2]);
     }
-    for (const [name, m] of this.tools) {
-      this.settle(m, t);
-      rig.place(rig.part(name), m.motion);
-    }
+    this.aim(t);
+    this.stretch(t, away);
     const carved = CARVED[actor.type];
     for (const h of ['l', 'r'] as const) {
       const m = this.hands[h];
       if (!m) continue;
-      this.settle(m, t);
       this.elbow[h].sample(t, n);
-      rig.reach(h, m.motion, _w.set(n[0], n[1], n[2]).applyQuaternion(_q.setFromRotationMatrix(rig.of(this.torso))));
+      rig.reach(h, m.motion, this.pole(h, away, _w.set(n[0], n[1], n[2])).applyQuaternion(_q.setFromRotationMatrix(rig.of(this.torso))));
       const k = this.fingers[h].sample(t, n)[0];
       if (carved) {
         const [c0, c1] = carved[h];
@@ -470,7 +553,7 @@ export class Score {
       }
     }
     // The pawn's shield arm has no hand: its forearm is strapped to the shield.
-    if (actor.type === 'p') rig.reach('l', this.tools.get('shield')!.motion, _w.set(0.8, -0.5, -0.3));
+    if (actor.type === 'p') rig.reach('l', this.tools.get('shield')!.motion, this.pole('l', away, _w.set(0.8, -0.5, -0.3)));
 
     // The whole figure: steps, turns, and tips on the edge of its base.
     const g = this.ground;
@@ -493,7 +576,12 @@ export class Score {
     root.quaternion.setFromAxisAngle(UP, this.yaw);
     tip(root, g.tiltLeft, g.tiltFront, template.radius * EDGE);
     for (const f of this.after) f(t);
-    actor.pose(this.away.sample(t, n)[0]);
+    actor.pose(away);
+  }
+
+  /** Which way an elbow points: as it was carved while the figure is at rest, and as asked once it has left that pose. */
+  private pole(h: Hand, away: number, asked: THREE.Vector3): THREE.Vector3 {
+    return asked.normalize().lerp(this.folded[h], 1 - Math.min(1, Math.max(0, away)));
   }
 
   private wasAhead = 0;
@@ -554,3 +642,6 @@ const _k = new THREE.Vector3();
 const _f = new THREE.Vector3();
 const _s0 = new THREE.Vector3();
 const _s1 = new THREE.Vector3();
+const _s2 = new THREE.Vector3();
+const _s3 = new THREE.Vector3();
+const _t0 = new THREE.Quaternion();

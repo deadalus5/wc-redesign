@@ -133,7 +133,7 @@ S torso(V3 p) {
     d += 0.016f * cloth * (1 - hanging(f, a, p.y * 1.2f));
     d *= 0.78f;
     float arm = armShape(m) - 0.004f;
-    d = std::max(d, -std::max(arm, 0.150f - len(m - SHOULDER)));
+    d = bedded(d, std::max(arm, 0.150f - len(m - SHOULDER)), 0.012f);
     out = {d, STONE};
     // The turned collar: a wide beaded disc and a metal ring, as on any chess king.
     V3 c = p - V3(0, 1.806f, -0.010f);

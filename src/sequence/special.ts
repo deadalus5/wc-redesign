@@ -60,6 +60,7 @@ export function planCastle(stage: Stage, event: MoveEvent): Plan {
   k.bring('sword', there + 0.2, 0.2, k.first('sword'), into(2.4));
   scene.at(there + 0.4, () => scene.tap(k, 'sword', 'swordTip', 0.8));
   const turned = turnTo(k, there - 0.15, 0, 3);
+  k.neck.go(there, 0.4, [0, 0, 0]);
 
   // And it closes the gap in front of him.
   const shut = slide(r, there - 0.2, rTo, { speed: 0.9, up: 0.12, down: 0.05 });

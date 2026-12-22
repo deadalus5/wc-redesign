@@ -165,6 +165,7 @@ export function rock(s: Score, at: number, amount: number, way = 0, o: { knocks?
   const r0 = new Rocking(amount, Math.sqrt((2 * amount) / turning) * 0.82, keep, knocks);
   const rise = quick + amount * 0.45;
   const lift = out(2.2);
+  s.still = Math.max(s.still, at + rise + r0.duration);
   s.moves.push((t, g) => {
     const u = t - at;
     if (u <= 0 || u >= rise + r0.duration) return;

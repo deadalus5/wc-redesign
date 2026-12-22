@@ -56,7 +56,7 @@ S torso(V3 p) {
   d += 0.012f * (1 - hanging(f, a, p.y * 1.1f)) * smooth(0.98f, 0.90f, p.y);
   d *= 0.78f;
   float arms = std::min(armShape(p, SHOULDER, ELBOW, WRIST), armShape(p, RSHOULDER, RELBOW, RWRIST)) - 0.004f;
-  d = std::max(d, -std::max(arms, 0.108f - len(m - SHOULDER)));
+  d = bedded(d, std::max(arms, 0.108f - len(m - SHOULDER)), 0.009f);
   S out{d, STONE};
   // The collar every pawn has: one broad turned disc, dished on top, with a metal edge.
   V3 c = p - V3(0, 1.030f, 0);

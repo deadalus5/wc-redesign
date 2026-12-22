@@ -27,6 +27,8 @@ inline float smin(float a, float b, float k) {
 inline float smax(float a, float b, float k) { return -smin(-a, -b, k); }
 /** Cut b out of a, with a soft lip of size k. */
 inline float scut(float a, float b, float k) { return smax(a, -b, k); }
+/** A body with a limb lying in it: it gives way, but by no more than `most`, so that there is still cloth to see once the limb moves off. */
+inline float bedded(float body, float limb, float most) { return std::max(body, std::min(-limb, body + most)); }
 
 inline S uni(S a, S b) { return a.d < b.d ? a : b; }
 inline S uni(S a, S b, float k) { return {smin(a.d, b.d, k), a.d < b.d ? a.m : b.m}; }

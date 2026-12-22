@@ -82,7 +82,7 @@ S body(V3 p) {
   d = scut(d, capsule(p, V3(0, 1.02f, 0.300f), V3(0, 0.800f, 0.300f), 0.006f), 0.034f);
   d = smin(d, ellipsoid(p - V3(0, 0.62f, 0.02f), V3(0.180f, 0.42f, 0.200f)), 0.06f);
   float legs = legShape(m) - 0.004f;
-  d = std::max(d, -std::max(legs, 0.100f - len(m - HIP)));
+  d = bedded(d, std::max(legs, 0.100f - len(m - HIP)), 0.012f);
   S out{d, POLISH};
   // Caparison: the horse's cloth, open in front, quilted above and hanging in folds below.
   float open = rad(mix(46.0f, 62.0f, smooth(0.45f, 0.98f, p.y)));
@@ -391,7 +391,7 @@ S legLower(V3 p) {
 Piece makeKnight() {
   Piece k;
   k.name = "knight";
-  k.height = 2.02f;
+  k.height = 1.95f;
   k.radius = 0.46f;
   k.face = {0, 1.58f, 0.16f};
   k.faceSize = 0.92f;

@@ -98,7 +98,7 @@ S torso(V3 p) {
   }
   d *= 0.85f;
   float arm = armShape(m) - 0.004f;
-  d = std::max(d, -std::max(arm, 0.112f - len(m - SHOULDER)));
+  d = bedded(d, std::max(arm, 0.112f - len(m - SHOULDER)), 0.010f);
   S out{d, mat};
   // Shoulder cape of the wimple: a short, close-pleated collar with a metal edge.
   {

@@ -140,7 +140,8 @@ interface Vertices {
 
 const vec = (v: [number, number, number]): THREE.Vector3 => new THREE.Vector3(v[0], v[1], v[2]);
 
-function unpack(type: PieceType, raw: ArrayBuffer, maps: PieceTemplate['maps']): PieceTemplate {
+/** Turn the bytes of a packed piece (already gunzipped) into its template. */
+export function unpack(type: PieceType, raw: ArrayBuffer, maps: PieceTemplate['maps']): PieceTemplate {
   const head = new DataView(raw);
   if (head.getUint32(0, false) !== 0x57435231) throw new Error(`${PIECE_FILE[type]}: not a packed piece`);
   const length = head.getUint32(4, true);

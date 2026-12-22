@@ -111,7 +111,7 @@ S torso(V3 p) {
   yoke += 0.008f * (1 - hanging(f, a, p.y));
   out = uni(out, S{yoke * 0.8f, STONE}, 0.02f);
   float arms = std::min(armShape(p, SHOULDER, ELBOW, WRIST), armShape(p, RSHOULDER, RELBOW, RWRIST)) - 0.004f;
-  out.d = std::max(out.d, -std::max(arms, 0.125f - len(m - SHOULDER)));
+  out.d = bedded(out.d, std::max(arms, 0.125f - len(m - SHOULDER)), 0.011f);
   // Amice: a thick rolled hood round the neck, then the collar rings.
   V3 c = p - V3(0, 1.700f, -0.004f);
   float ca = std::atan2(c.x, c.z);

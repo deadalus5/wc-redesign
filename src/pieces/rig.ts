@@ -149,7 +149,8 @@ export class Rig {
 
   /** Where a point that was carved at `rest` is now, if it belongs to part `i`. */
   carry(i: number, rest: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(rest).applyMatrix4(this.of(i));
+    const m = this.of(i);
+    return out.copy(rest).applyMatrix4(m);
   }
 
   /** Where a named point is now, carried by the named part. */
@@ -160,6 +161,24 @@ export class Rig {
   }
 
   /**
+   * How far beyond a hand's reach a goal is, metres: nothing to speak of while the arm is well
+   * bent, and more as it runs out. `shoulder` is where the shoulder is, and `shift` the way it
+   * would have to move for the hand to get there.
+   */
+  beyond(h: Hand, goal: THREE.Matrix4, shoulder: THREE.Vector3, shift: THREE.Vector3): number {
+    const arm = this.arms[h];
+    if (!arm) return 0;
+    const torso = this.of(this.template.parts[arm.upper].parent);
+    shoulder.copy(arm.shoulder).applyMatrix4(torso);
+    shift.copy(arm.wrist).applyMatrix4(goal).sub(shoulder);
+    const d = shift.length();
+    const over = d - (arm.lengthUpper + arm.lengthFore) * 0.98;
+    const by = (over + Math.sqrt(over * over + 6e-4)) / 2;
+    shift.multiplyScalar(by / Math.max(d, 1e-6));
+    return by;
+  }
+
+  /**
    * Bring a hand to a place: `goal` is the motion that carries the hand from where it was
    * carved to where it should be. The upper arm and forearm follow from the shoulder; `pole`
    * is the way the elbow should point (piece space).
@@ -167,8 +186,9 @@ export class Rig {
   reach(h: Hand, goal: THREE.Matrix4, pole: THREE.Vector3): void {
     const arm = this.arms[h];
     if (!arm) return;
-    const torso = this.template.parts[arm.upper].parent;
-    const S = _a.copy(arm.shoulder).applyMatrix4(this.of(torso));
+    // (Worked out first: it uses the same scratch vectors.)
+    const torso = this.of(this.template.parts[arm.upper].parent);
+    const S = _a.copy(arm.shoulder).applyMatrix4(torso);
     const W = _b.copy(arm.wrist).applyMatrix4(goal);
     const a = arm.lengthUpper;
     const b = arm.lengthFore;

@@ -6,8 +6,8 @@
 // Prints one line per attack: seconds it takes, and for each blow metres from the weapon to the
 // stone and the height it lands at. `--all` lists the good ones too. With `--tab` it opens the
 // game in a tab of its own, so that both armies can be rehearsed at the same time.
-import { Chess } from 'chess.js';
 import { chromium } from 'playwright-core';
+import { position, WAYS } from '../tests/support/positions.ts';
 
 const args = process.argv.slice(2);
 const opt = (name, d) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : d);
@@ -17,50 +17,9 @@ const black = args.includes('--black');
 // (The stone is measured by the corners of its simplest mesh, which can be a hand away on a flat wall.)
 const MISS = 0.22;
 
-/** From and to, for each design: near and far, straight and slanting, and with its back to the victim. */
-const WAYS = {
-  k: ['e4d5', 'e4e5', 'e4f3'],
-  q: ['d1d4', 'd1h5', 'e5e4'],
-  b: ['c1g5', 'e4d5', 'g5e3'],
-  n: ['e4f6', 'e4c3', 'e4g5'],
-  r: ['e4h4', 'e4e5', 'e6e3'],
-  p: ['e4d5', 'e4f5'],
-};
-const flip = (sq) => sq[0] + (9 - Number(sq[1]));
-
-function position(attacker, victim, way, company = true) {
-  let [from, to] = [way.slice(0, 2), way.slice(2)];
-  if (black) [from, to] = [flip(from), flip(to)];
-  const me = black ? 'b' : 'w';
-  const you = black ? 'w' : 'b';
-  const corners = ['a1', 'h8', 'a8', 'h1', 'a5', 'h2', 'a3', 'b8', 'g1', 'c8', 'h6', 'b2'];
-  for (const mine of attacker === 'k' ? [from] : corners) {
-    for (const theirs of corners) {
-      if (new Set([mine, theirs, from, to]).size !== (attacker === 'k' ? 3 : 4)) continue;
-      const c = new Chess();
-      c.clear();
-      c.put({ type: 'k', color: me }, mine);
-      c.put({ type: 'k', color: you }, theirs);
-      if (attacker !== 'k') c.put({ type: attacker, color: me }, from);
-      c.put({ type: victim, color: you }, to);
-      // Some company, to be shaken by it.
-      if (company) for (const sq of ['c6', 'f2', 'd7', 'b4']) if (!c.get(sq) && Math.abs(sq.charCodeAt(0) - to.charCodeAt(0)) + Math.abs(sq[1] - to[1]) > 1) c.put({ type: 'p', color: Number(sq[1]) > 4 ? 'b' : 'w' }, sq);
-      const fen = c.fen().replace(/ [wb] .*/, ` ${me} - - 0 1`);
-      try {
-        const t = new Chess(fen);
-        t.move({ from, to });
-        if (!t.isCheckmate()) return { fen, uci: from + to };
-      } catch {
-        // Not a legal move from there: try other corners.
-      }
-    }
-  }
-  return company ? position(attacker, victim, way, false) : null;
-}
-
 const cases = [];
 for (const a of by) for (const v of on) for (const w of WAYS[a]) {
-  const c = position(a, v, w);
+  const c = position(a, v, w, black ? 'b' : 'w');
   if (c) cases.push({ ...c, a, v });
   else console.log(`no position for ${a} takes ${v} by ${w}`);
 }

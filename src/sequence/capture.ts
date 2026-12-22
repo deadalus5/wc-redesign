@@ -71,7 +71,7 @@ export function planCapture(stage: Stage, event: MoveEvent): Plan {
   const armed = choice.attack(f);
   // Home it turns, and is stone again.
   const spin = homeSpin(f.attacker, event.to, f.a.bearing);
-  const end = Math.max(armed, turnTo(f.a, armed - 0.7, spin, 3));
+  const end = Math.max(armed, f.a.still, turnTo(f.a, armed - 0.7, spin, 3));
   f.scene.at(end, () => stage.cast.relocate(f.attacker, event.to));
   return { scene: f.scene, mover: f.a, end };
 }
