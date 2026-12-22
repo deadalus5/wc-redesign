@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Synth } from './synth';
+import { Synth, type Metal } from './synth';
+
+export type { Metal };
 
 const LEVEL = 0.7;
 
@@ -13,6 +15,7 @@ const LEVEL = 0.7;
 export class GameAudio {
   private synth: Synth | null = null;
   private ambience: { stop(): void } | null = null;
+  private drag: ReturnType<Synth['grind']> | null = null;
   private enabled: boolean;
   private readonly last = new Map<string, number>();
   private readonly right = new THREE.Vector3();
@@ -84,18 +87,52 @@ export class GameAudio {
     }
   }
 
-  footstep(position: THREE.Vector3, heft: number): void {
-    const s = this.ready('step', 0.05);
-    if (!s) return;
+  /**
+   * A base being dragged: call every frame while it moves. `speed` 0..1 sets how loud and how
+   * bright; when the calls stop, so does the sound.
+   */
+  grind(position: THREE.Vector3, speed: number, heft: number): void {
+    const s = this.synth;
+    if (!s || !this.enabled || s.ctx.state !== 'running') return;
+    if (!this.drag) this.drag = s.grind();
+    const now = s.ctx.currentTime;
     const p = this.place(position);
-    s.footstep(s.ctx.currentTime, heft, p.pan, p.level);
+    const { gain, pan, source, tone } = this.drag;
+    const level = (0.12 + 0.88 * speed) * (0.34 + 0.36 * heft) * p.level;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(level, now, 0.035);
+    gain.gain.setTargetAtTime(0, now + 0.09, 0.05);
+    pan.pan.setTargetAtTime(p.pan, now, 0.05);
+    source.playbackRate.setTargetAtTime(1.12 - 0.42 * heft + 0.3 * speed, now, 0.06);
+    tone.frequency.setTargetAtTime(1100 + 3600 * speed, now, 0.06);
   }
 
-  landing(position: THREE.Vector3, heft: number): void {
-    const s = this.ready('landing', 0.1);
+  knock(position: THREE.Vector3, heft: number, force: number): void {
+    const s = this.ready('knock', 0.045);
     if (!s) return;
     const p = this.place(position);
-    s.landing(s.ctx.currentTime, heft, p.pan, p.level);
+    s.knock(s.ctx.currentTime, heft, force, p.pan, p.level);
+  }
+
+  slam(position: THREE.Vector3, force: number): void {
+    const s = this.ready('slam', 0.08);
+    if (!s) return;
+    const p = this.place(position);
+    s.slam(s.ctx.currentTime, force, p.pan, p.level);
+  }
+
+  groan(position: THREE.Vector3, amount: number): void {
+    const s = this.ready('groan', 0.3);
+    if (!s) return;
+    const p = this.place(position);
+    s.groan(s.ctx.currentTime, amount, p.pan, p.level);
+  }
+
+  crack(position: THREE.Vector3, strength: number): void {
+    const s = this.ready('crack', 0.05);
+    if (!s) return;
+    const p = this.place(position);
+    s.crack(s.ctx.currentTime, strength, p.pan, p.level);
   }
 
   whoosh(position: THREE.Vector3, intensity: number): void {
@@ -105,25 +142,53 @@ export class GameAudio {
     s.whoosh(s.ctx.currentTime, intensity, p.pan, p.level);
   }
 
-  impact(position: THREE.Vector3, strength: number): void {
-    const s = this.ready('impact', 0.06);
+  impact(position: THREE.Vector3, strength: number, metal?: Metal): void {
+    const s = this.ready('impact', 0.05);
     if (!s) return;
     const p = this.place(position);
     s.impact(s.ctx.currentTime, strength, p.pan, p.level);
+    if (metal) s.metal(s.ctx.currentTime, metal, strength, p.pan, p.level);
+  }
+
+  /** Iron ringing by itself (a sword let fall, a staff set down). */
+  ring(position: THREE.Vector3, metal: Metal, strength: number): void {
+    const s = this.ready(`ring-${metal}`, 0.06);
+    if (!s) return;
+    const p = this.place(position);
+    s.metal(s.ctx.currentTime, metal, strength, p.pan, p.level);
+  }
+
+  gate(position: THREE.Vector3, up: boolean): void {
+    const s = this.ready('gate', 0.2);
+    if (!s) return;
+    const p = this.place(position);
+    s.gate(s.ctx.currentTime, up, p.pan, p.level);
   }
 
   shatter(position: THREE.Vector3): void {
-    const s = this.ready('shatter', 0.3);
+    const s = this.ready('shatter', 0.25);
     if (!s) return;
     const p = this.place(position);
     s.shatter(s.ctx.currentTime, p.pan, p.level);
   }
 
-  dissolve(position: THREE.Vector3): void {
-    const s = this.ready('dissolve', 1.2);
+  rubble(position: THREE.Vector3, force: number, size: number): void {
+    const s = this.ready('rubble', 0.028);
     if (!s) return;
     const p = this.place(position);
-    s.dissolve(s.ctx.currentTime, p.pan, p.level);
+    s.rubble(s.ctx.currentTime, force, size, p.pan, p.level);
+  }
+
+  crumble(position: THREE.Vector3): void {
+    const s = this.ready('crumble', 0.35);
+    if (!s) return;
+    const p = this.place(position);
+    s.crumble(s.ctx.currentTime, p.pan, p.level);
+  }
+
+  rising(position: THREE.Vector3, seconds: number): void {
+    const s = this.ready('rising', 0.5);
+    if (s) s.rising(s.ctx.currentTime, seconds, this.place(position).pan);
   }
 
   select(position?: THREE.Vector3): void {
@@ -139,11 +204,6 @@ export class GameAudio {
   finale(): void {
     const s = this.ready('finale', 1);
     if (s) s.finale(s.ctx.currentTime);
-  }
-
-  ascend(position?: THREE.Vector3): void {
-    const s = this.ready('ascend', 0.5);
-    if (s) s.ascend(s.ctx.currentTime, this.place(position).pan);
   }
 
   stop(): void {

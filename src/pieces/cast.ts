@@ -14,6 +14,8 @@ export class Cast {
   /** Scene group the pieces live in. */
   readonly group = new THREE.Group();
   private readonly bySquare = new Map<string, Actor>();
+  /** The square of a mated king: it has fallen, and lies there until the board is set up again. */
+  private fallen: string | null = null;
   private seed = 1;
 
   constructor(readonly kit: PieceKit) {
@@ -59,6 +61,12 @@ export class Cast {
     actor.breaking = true;
   }
 
+  /** The mated king falls. It is still on its square as far as the game is concerned, though in pieces. */
+  fell(king: Actor): void {
+    this.fallen = king.square;
+    this.detach(king);
+  }
+
   /** Record that a piece now stands on another square (does not move it visually). */
   relocate(actor: Actor, square: string): void {
     if (this.bySquare.get(actor.square) === actor) this.bySquare.delete(actor.square);
@@ -84,10 +92,12 @@ export class Cast {
         a.restoreAfterShatter();
         a.setVisible(true);
         a.setLife(0);
-        a.placeOn(square);
+        // (Unless it is still rocking from the last blow: that dies away by itself.)
+        if (!a.jolted) a.placeOn(square);
         wanted.delete(square);
       }
     }
+    this.fallen = null;
     // Everything else comes off, then the remaining squares are filled.
     for (const a of this.actors) if (a.alive && !settled.has(a)) this.remove(a);
     this.bySquare.clear();
@@ -101,12 +111,35 @@ export class Cast {
     for (const row of board) {
       for (const cell of row) {
         if (!cell) continue;
+        if (cell.type === 'k' && cell.square === this.fallen) continue;
         count++;
         const a = this.bySquare.get(cell.square);
         if (!a || !a.alive || a.type !== cell.type || a.side !== cell.color) return false;
       }
     }
     return count === this.actors.filter((a) => a.alive).length;
+  }
+
+  /** A great weight has come down at a point: the pieces standing near it rock on their bases. */
+  shake(at: THREE.Vector3, force: number, except: ReadonlySet<Actor>): void {
+    for (const a of this.actors) {
+      if (!a.alive || except.has(a)) continue;
+      const dx = a.root.position.x - at.x;
+      const dz = a.root.position.z - at.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 3.4 || d < 1e-3) continue;
+      const lean = (0.05 * force * (1.25 - 0.5 * a.heft)) / (1 + d * d * 0.55);
+      if (lean > 0.004) a.jolt(dx, dz, lean);
+    }
+  }
+
+  /** `dt` is real time for the embers and `gameDt` game time for whatever rocks. */
+  update(dt: number, gameDt: number): void {
+    for (const a of this.actors) {
+      if (!a.alive) continue;
+      a.updateLife(dt);
+      a.updateRocking(gameDt);
+    }
   }
 
   living(): Actor[] {

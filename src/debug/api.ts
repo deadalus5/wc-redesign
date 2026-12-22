@@ -8,8 +8,11 @@ import type { Cinema } from '../cinema/cinema';
 import type { FrameLoop } from '../core/loop';
 import type { GameController } from '../game/controller';
 import type { Director } from '../sequence/director';
+import type { Effects } from '../fx/effects';
 import type { ShatterSystem } from '../fx/shatter';
 import { squareCentre, type Side } from '../game/squares';
+import * as scoring from '../anim/score';
+import * as tracks from '../anim/track';
 import type { Actor } from '../pieces/actor';
 import type { Cast } from '../pieces/cast';
 import type { PieceKit } from '../pieces/kit';
@@ -45,6 +48,7 @@ export interface DebugDeps {
   /** Run one frame of the game by hand. */
   frame: (dt: number, now: number) => void;
   shatter: ShatterSystem;
+  fx: Effects;
   cinema: Cinema;
   reflection: { strength: number; enabled: boolean } | null;
   /** How long things took while the loading screen was up. */
@@ -233,13 +237,30 @@ export function installDebugApi(d: DebugDeps): void {
     at(code: string, n = 0, distance = 4, azimuth = 0.6, height = 1.5, fov = 26, aim = 1.25): void {
       const s = pick(code, n);
       const p = s.root.position;
-      const a = s.root.rotation.y + azimuth;
+      const a = s.heading + azimuth;
       api.look(p.x + Math.sin(a) * distance, height, p.z + Math.cos(a) * distance, p.x, aim, p.z, fov);
     },
     orbit(azimuth: number, elevationDeg: number, distance: number): void {
       rig.override = null;
       d.cinema.enabled = true;
       rig.setOrbit(azimuth, THREE.MathUtils.degToRad(elevationDeg), distance, true);
+    },
+
+    // ---------------------------------------------------------------- posing
+    scoring,
+    tracks,
+    /**
+     * Write a performance for one piece and hold it at `t` seconds: the posing bench. Returns
+     * how far each arm falls short of what it was asked to reach, metres.
+     */
+    pose(code: string, write: (s: scoring.Score) => void, t = 1, n = 0): { l: number; r: number } {
+      const a = pick(code, n);
+      const s = new scoring.Score(a);
+      a.placeOn(a.square);
+      s.stand();
+      write(s);
+      s.play(t);
+      return { l: +a.rig.strain.l.toFixed(3), r: +a.rig.strain.r.toFixed(3) };
     },
 
     // ---------------------------------------------------------------- look
@@ -270,7 +291,7 @@ export function installDebugApi(d: DebugDeps): void {
     /** Break a piece with a blow from in front (for testing the shatter on its own). */
     smash(code: string, n = 0, power = 4.5, height = 1.2): void {
       const s = pick(code, n);
-      const yaw = s.root.rotation.y;
+      const yaw = s.heading;
       const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const point = s.root.position.clone().addScaledVector(forward, 0.2);
       point.y = height;

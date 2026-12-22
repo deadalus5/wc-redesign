@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { EDGE, tip } from '../anim/tip';
+import { Rocking } from '../anim/track';
 import { homeYaw, restYaw, squareCentre, type Side } from '../game/squares';
 import { createStoneMaterials, CRACKS, type StoneLook, type StoneMaterials, type StoneUniforms } from '../render/stoneMaterial';
 import { GroupField } from './groupField';
@@ -37,6 +39,8 @@ export class Actor {
   alive = true;
   /** True while the piece is breaking apart; it must not be recycled until that ends. */
   breaking = false;
+  /** Rocking on its base after something shook the board under it. */
+  private rocking: { of: Rocking; age: number; x: number; z: number } | null = null;
   /** Whether it is the subject of a shot: its shadow is then drawn from a finer mesh. */
   featured = false;
 
@@ -99,13 +103,62 @@ export class Actor {
     return this.template.radius;
   }
 
+  /** Which way it faces: the turn about the upright that brings +z round to its front. */
+  get heading(): number {
+    _v.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+    return Math.atan2(_v.x, _v.z);
+  }
+
   /** Put the piece on a square, facing the enemy, in its carved pose. */
   placeOn(square: string): void {
     this.square = square;
+    this.rocking = null;
     squareCentre(square, this.root.position);
     // The whole rotation, not only the heading: a move abandoned mid-lean must not leave a tilt.
     this.root.rotation.set(0, restYaw(this.side, this.type, square), 0);
     this.rest();
+  }
+
+  /** Shaken where it stands: it tips `lean` radians towards (x, z), falls back and rocks itself still. */
+  jolt(x: number, z: number, lean: number): void {
+    if (this.rocking && this.rocking.age < 0.12) return;
+    const d = Math.hypot(x, z) || 1;
+    this.rocking = { of: new Rocking(lean, 0.05 + lean * 1.8, 0.5, 4), age: 0, x: x / d, z: z / d };
+  }
+
+  get jolted(): boolean {
+    return this.rocking !== null;
+  }
+
+  /** Stand still at once (it is about to do something else). */
+  steady(): void {
+    if (!this.rocking) return;
+    this.rocking = null;
+    this.setTilt(0, 0);
+  }
+
+  /** Advance the rocking on game time. */
+  updateRocking(dt: number): void {
+    const r = this.rocking;
+    if (!r) return;
+    r.age += dt;
+    if (r.age >= r.of.duration) {
+      this.steady();
+      return;
+    }
+    const angle = r.of.at(r.age) * Math.min(1, r.age / 0.03);
+    this.setTilt(r.x * angle, r.z * angle);
+  }
+
+  /** Tip it on its square, towards +x and +z (radians). */
+  private setTilt(x: number, z: number): void {
+    squareCentre(this.square, this.root.position);
+    this.root.rotation.set(0, restYaw(this.side, this.type, this.square), 0);
+    if (x === 0 && z === 0) return;
+    const yaw = this.root.rotation.y;
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    tip(this.root, x * c - z * s, x * s + z * c, this.template.radius * EDGE);
   }
 
   /** Return to the carved pose, whole and dormant. */

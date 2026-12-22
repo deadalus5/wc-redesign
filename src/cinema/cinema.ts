@@ -64,9 +64,19 @@ export class Cinema {
     this.pipeline.letterbox.barSize = style.bar;
   }
 
-  /** Frame an attacker standing at `attacker` and a victim at `victim`. */
-  twoShot(attacker: THREE.Vector3, victim: THREE.Vector3, viewer: THREE.Vector3, attackerHeight: number, victimHeight: number, top: number, statues: Obstacle[]): Shot {
-    return chooseShot(attacker, victim, viewer, attackerHeight, victimHeight, top, this.pipeline.camera.aspect, [...statues, ...this.scenery], this.shotStyle);
+  /**
+   * Frame an attacker standing at `attacker` and a victim at `victim`: the pair in the usual
+   * composition, or one of the closer angles of a fight.
+   */
+  twoShot(attacker: THREE.Vector3, victim: THREE.Vector3, viewer: THREE.Vector3, attackerHeight: number, victimHeight: number, top: number, statues: Obstacle[], angle: Angle = 'wide', from?: number): Shot {
+    const tall = this.shotStyle === TALL_SHOT;
+    const style = angle === 'wide' ? this.shotStyle : { ...this.shotStyle, ...(tall ? TALL_ANGLES : WIDE_ANGLES)[angle] };
+    if (from !== undefined && !tall) {
+      // Asked for from a particular side of things: try there first, and swing away from it either way.
+      style.azimuths = [0, 9, -9, 18, -18, 30, -30, 45, -45].map((d) => from + d).filter((a) => Math.abs(a) < 72);
+      style.bias = (azimuth) => Math.abs(azimuth - from) * 0.03;
+    }
+    return chooseShot(attacker, victim, viewer, attackerHeight, victimHeight, top, this.pipeline.camera.aspect, [...statues, ...this.scenery], style);
   }
 
   /** Cut to a shot. */
@@ -176,6 +186,8 @@ export interface ShotStyle {
   outward: number;
   /** Weight against the attacker itself standing in front of the victim (0: from the side it cannot). */
   selfBlock: number;
+  /** Nearer than would hold everything comfortably (1: not at all). */
+  tight?: number;
 }
 
 /** The desktop's shot, and any wide screen's: the pair in profile on a long lens, under cinema bars. */
@@ -212,6 +224,50 @@ export const TALL_SHOT: ShotStyle = {
   selfBlock: 4,
 };
 
+/** The angles a fight is cut between. */
+export type Angle = 'wide' | 'hero' | 'kill' | 'after';
+
+const degrees = Math.PI / 180;
+
+/** Closer angles for a wide screen, as changes to the usual composition. */
+const WIDE_ANGLES: Record<Exclude<Angle, 'wide'>, Partial<ShotStyle>> = {
+  // From the floor beside the victim, up at whoever is about to strike it, on a wide lens that makes it tower.
+  hero: {
+    fov: 50,
+    azimuths: [-50, -42, -58, -34, -66, -24, 44, 56],
+    heights: [0.13, 0.21, 0.33, 0.6, 1.1, 2.0],
+    wide: (span, azimuth) => span * Math.abs(Math.cos(azimuth * degrees)) + 1.3,
+    bias: (azimuth) => Math.abs(azimuth + 50) * 0.03,
+    tight: 0.92,
+  },
+  // Square on and near, for the blow itself.
+  kill: {
+    fov: 32,
+    azimuths: [-12, 12, -24, 24, -38, 38, -54, 54],
+    heights: [0.45, 0.7, 1.1, 1.7, 2.7],
+    wide: (span) => span + 2.3,
+    bias: (azimuth) => Math.abs(azimuth + 12) * 0.03,
+    towardVictim: 0.18,
+    tight: 0.88,
+  },
+  // Low on the far side of the wreck, as the victor comes through it.
+  after: {
+    fov: 44,
+    azimuths: [-56, -46, -66, -34, 34, 50],
+    heights: [0.2, 0.32, 0.55, 1.0, 1.7, 2.6],
+    wide: (span, azimuth) => span * Math.abs(Math.cos(azimuth * degrees)) + 2.0,
+    bias: (azimuth) => Math.abs(azimuth + 56) * 0.03,
+    tight: 0.92,
+  },
+};
+
+/** And for a tall one, where the camera never leaves the attacker's side of things. */
+const TALL_ANGLES: Record<Exclude<Angle, 'wide'>, Partial<ShotStyle>> = {
+  hero: { azimuths: [-46, -36, -56, -26, 46], heights: [0.25, 0.42, 0.78, 1.3, 2.2], bias: (azimuth) => Math.abs(azimuth + 46) * 0.03 },
+  kill: { azimuths: [40, 28, 52, -40, -28, 0], heights: [0.78, 1.25, 1.9, 2.9] },
+  after: { azimuths: [-46, -36, -56, -26, 46], heights: [0.42, 0.78, 1.3, 2.2], bias: (azimuth) => Math.abs(azimuth + 46) * 0.03 },
+};
+
 /**
  * Pick a two-shot of attacker and victim: a profile view on a long lens, a little above eye
  * level so the board recedes behind the pair. It prefers to look across the board rather than
@@ -241,7 +297,7 @@ export function chooseShot(attacker: THREE.Vector3, victim: THREE.Vector3, viewe
   const tanHalf = Math.tan((style.fov * Math.PI) / 360);
   const visible = 1 - 2 * style.bar;
   /** How far off the camera stands to hold the pair, top to toe and side to side, from an angle. */
-  const distanceAt = (azimuth: number): number => Math.max(tall / (2 * tanHalf * visible), style.wide(span, azimuth) / (2 * tanHalf * aspect));
+  const distanceAt = (azimuth: number): number => Math.max(tall / (2 * tanHalf * visible), style.wide(span, azimuth) / (2 * tanHalf * aspect)) * (style.tight ?? 1);
   const targetY = (top + headroom - floorMargin) / 2;
 
   const points: [number, number, number][] = [

@@ -498,8 +498,8 @@ Baked bake(const Piece &piece, const BakeOptions &o, const Cells *cells, std::ve
       for (int k = 0; k < 9; k++) {
         float an = k * PI / 4, r = k == 8 ? 0 : 0.0011f;
         int m = f(p + fr * V3(std::cos(an) * r, 0, std::sin(an) * r)).m;
-        trim += m == METAL ? 1.0f : m == POLISH || m == EYE ? 0.5f : 0.0f;
-        iron += m == IRON;
+        trim += m == METAL || m == EYE ? 1.0f : m == POLISH ? 0.5f : 0.0f;
+        iron += m == IRON || m == EYE;  // (metal and iron at once: an eye)
       }
       out.mask.px[i * 3] = (unsigned char)std::lround(255 * trim / 9);
       out.mask.px[i * 3 + 1] = (unsigned char)std::lround(255 * iron / 9);
@@ -523,8 +523,8 @@ Baked bake(const Piece &piece, const BakeOptions &o, const Cells *cells, std::ve
       if (k) p = p + fr * V3(std::cos(k * PI / 3) * 0.014f, 0, std::sin(k * PI / 3) * 0.014f);
       p = settle(f, p, 3);
       int m = f(p).m;
-      trim += m == METAL ? 1.0f : m == POLISH || m == EYE ? 0.5f : 0.0f;
-      iron += m == IRON;
+      trim += m == METAL || m == EYE ? 1.0f : m == POLISH ? 0.5f : 0.0f;
+      iron += m == IRON || m == EYE;  // (metal and iron at once: an eye)
       V3 q = p + n * 0.004f;
       for (int r = 0; r < R; r++) {
         float u = (r + hash1((int)i, k, r)) / R, a = hash1((int)i, k, r + 50) * TAU, s = std::sqrt(u);

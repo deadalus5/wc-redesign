@@ -250,7 +250,13 @@ export class GameController {
       hud.setBusy(false);
       this.refresh();
       const status = game.status();
-      if (status.check && !status.checkmate) this.d.sound?.check();
+      if (status.check && !status.checkmate) {
+        this.d.sound?.check();
+        // The king it threatens starts back from it.
+        const king = cast.at(status.checkedKing!);
+        const by = cast.at(to);
+        if (king && by) king.jolt(king.root.position.x - by.root.position.x, king.root.position.z - by.root.position.z, 0.045);
+      }
       if (!status.over) this.seatCamera();
       this.notifySettled();
     }
@@ -353,13 +359,16 @@ export class GameController {
 
   /** Bring the HUD and the persistent markers in line with the position. */
   private refresh(): void {
-    const { game, hud, markers } = this.d;
+    const { game, cast, hud, markers } = this.d;
     const status = game.status();
     hud.setTurn(status.turn as Side, status.check && !status.checkmate);
     hud.setMoves(game.history());
     const lost: Record<Side, PieceType[]> = { w: [], b: [] };
     for (const e of this.events) if (e.captured) lost[e.color === 'w' ? 'b' : 'w'].push(e.captured);
     hud.setCaptured(lost);
+
+    // A king in check stays awake.
+    for (const a of cast.living()) if (a.type === 'k') a.wake(status.checkedKing === a.square ? 0.8 : 0);
 
     markers.clear('last', 'check');
     const last = this.events[this.events.length - 1];

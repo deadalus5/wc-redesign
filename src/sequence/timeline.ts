@@ -30,6 +30,8 @@ export class Timeline {
   private readonly cues: Cue[] = [];
   private readonly cleanups: Array<() => void> = [];
   private sorted = false;
+  /** Called on every advance, before the spans and cues: whoever poses the pieces. */
+  frame: ((time: number, dt: number) => void) | null = null;
 
   /**
    * Call `fn(local, dt)` every frame from `start` for `duration` seconds, with `local` the
@@ -84,6 +86,7 @@ export class Timeline {
     }
     this.time = Math.min(this.time + dt, this.duration);
     const t = this.time;
+    this.frame?.(t, dt);
     for (const s of this.spans) {
       if (s.ended || t < s.start) continue;
       if (t >= s.end) {

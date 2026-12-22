@@ -27,6 +27,17 @@ interface ToneOptions {
   type?: OscillatorType;
 }
 
+/** What strikes: a sword's blade, a mace, a crozier, a ram's iron head. */
+export type Metal = 'sword' | 'mace' | 'staff' | 'ram';
+
+/** Partials (frequency, share), how long they ring, how loud. */
+const METALS: Record<Metal, [partials: [number, number][], decay: number, gain: number]> = {
+  sword: [[[1180, 0.7], [2130, 1], [3290, 0.8], [4610, 0.55], [6350, 0.35]], 1.1, 0.07],
+  mace: [[[610, 1], [1370, 0.7], [2240, 0.4]], 0.32, 0.12],
+  staff: [[[820, 0.9], [1910, 1], [3050, 0.5]], 0.6, 0.08],
+  ram: [[[188, 1], [431, 0.8], [760, 0.6], [1340, 0.3]], 0.75, 0.2],
+};
+
 const SILENT = 0.0001;
 const rand = (lo: number, hi: number): number => lo + (hi - lo) * Math.random();
 
@@ -36,6 +47,7 @@ export class Synth {
   private readonly dry: GainNode;
   private readonly send: GainNode;
   private readonly noise: AudioBuffer;
+  private readonly grit: AudioBuffer;
 
   constructor(readonly ctx: BaseAudioContext) {
     const limiter = ctx.createDynamicsCompressor();
@@ -69,6 +81,51 @@ export class Synth {
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.grit = this.grinding(3);
+  }
+
+  /**
+   * Stone dragged over stone, as a seamless loop: thousands of tiny catches and slips, some
+   * hard enough to hear one by one, over a low rumble that comes and goes with them.
+   */
+  private grinding(seconds: number): AudioBuffer {
+    const rate = this.ctx.sampleRate;
+    const n = Math.floor(rate * seconds);
+    const buffer = this.ctx.createBuffer(1, n, rate);
+    const d = buffer.getChannelData(0);
+    const grains = Math.floor(seconds * 420);
+    for (let g = 0; g < grains; g++) {
+      const at = Math.floor(Math.random() * n);
+      // Few loud, many faint.
+      const loud = 0.05 + 0.55 * Math.pow(Math.random(), 5);
+      const length = Math.floor(rate * rand(0.002, 0.004 + 0.016 * loud));
+      const ring = rand(420, 2600);
+      const phase = Math.random() * 6.28;
+      let low = 0;
+      const soft = rand(0.15, 0.6);
+      for (let i = 0; i < length; i++) {
+        low += soft * (Math.random() * 2 - 1 - low);
+        const e = Math.exp((-5 * i) / length) * Math.min(1, i / 12);
+        d[(at + i) % n] += loud * e * (0.75 * low + 0.35 * Math.sin(phase + (6.283 * ring * i) / rate));
+      }
+    }
+    // The rumble: noise kept below a couple of hundred hertz, swelling a few times a second.
+    let a = 0;
+    let b = 0;
+    const cycles = [3, 7, 11, 19].map((k) => ({ k, p: Math.random() * 6.28, g: rand(0.15, 0.35) }));
+    const rumble = new Float32Array(n);
+    for (let i = 0; i < n + rate / 2; i++) {
+      a += 0.022 * (Math.random() * 2 - 1 - a);
+      b += 0.03 * (a - b);
+      let swell = 0.55;
+      for (const c of cycles) swell += c.g * Math.sin(c.p + (6.283 * c.k * i) / n);
+      if (i >= rate / 2) rumble[i - rate / 2] = b * Math.max(0.1, swell);
+    }
+    // Close the loop by fading the last tenth of a second into the start.
+    const fade = Math.floor(rate * 0.1);
+    for (let i = 0; i < fade; i++) rumble[n - fade + i] = rumble[n - fade + i] * (1 - i / fade) + rumble[i] * (i / fade);
+    for (let i = 0; i < n; i++) d[i] += 5.5 * rumble[i];
+    return buffer;
   }
 
   /** A large stone hall: a few early reflections, then a long tail that darkens as it decays. */
@@ -154,24 +211,131 @@ export class Synth {
     osc.stop(when + attack + o.decay + 0.05);
   }
 
-  /** Stone foot on stone floor. `heft` 0..1: heavier is lower, longer and louder. */
-  footstep(when: number, heft: number, pan = 0, level = 1): void {
-    const v = this.voice(pan, level * (0.5 + 0.5 * heft), 0.32);
-    // Weight: a low thump. It is the knock and the click above it that say "stone", and
-    // that small speakers can actually reproduce.
-    const base = 150 - 60 * heft;
-    this.tone(v, when, { freq: base, freqEnd: base * 0.55, decay: 0.06 + 0.07 * heft, gain: 0.3 });
-    this.tone(v, when, { freq: rand(330, 430) - 90 * heft, decay: 0.035, gain: 0.2 });
-    this.burst(v, when, { type: 'bandpass', freq: rand(1500, 2300), q: 1.4, decay: 0.03, gain: 0.3 });
-    this.burst(v, when, { type: 'lowpass', freq: 700, decay: 0.08, gain: 0.12 });
+  /** The edge of a stone base knocking on the board. `heft` and `force` 0..1. */
+  knock(when: number, heft: number, force: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * (0.35 + 0.65 * force) * (0.6 + 0.4 * heft), 0.34);
+    const base = 128 - 62 * heft;
+    this.tone(v, when, { freq: base, freqEnd: base * 0.52, decay: 0.09 + 0.12 * heft, gain: 0.5 });
+    // The knock above the thump is what says "stone", and what small speakers can reproduce.
+    this.tone(v, when, { freq: rand(300, 400) - 110 * heft, freqEnd: 170, decay: 0.045, gain: 0.26 });
+    this.tone(v, when, { freq: rand(780, 1020) - 260 * heft, decay: 0.022, gain: 0.1 });
+    this.burst(v, when, { type: 'bandpass', freq: rand(1300, 2000), q: 1.2, decay: 0.028, gain: 0.3 });
+    this.burst(v, when, { type: 'lowpass', freq: 620, decay: 0.1, gain: 0.2 });
+    this.scatter(v, when + 0.02, 0.12, Math.round(3 + 4 * force), 0.05);
   }
 
-  /** A statue coming down from a leap, or settling from a glide. */
-  landing(when: number, heft: number, pan = 0, level = 1): void {
-    const v = this.voice(pan, level * (0.55 + 0.45 * heft), 0.5);
-    this.tone(v, when, { freq: 84, freqEnd: 36, decay: 0.3, gain: 0.7 });
-    this.burst(v, when, { type: 'lowpass', freq: 380, decay: 0.26, gain: 0.34 });
-    this.burst(v, when, { type: 'bandpass', freq: 1700, q: 1, decay: 0.05, gain: 0.2 });
+  /** Tons of stone coming down flat. */
+  slam(when: number, force: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * (0.6 + 0.5 * force), 0.6);
+    this.tone(v, when, { freq: 78, freqEnd: 27, decay: 0.42 + 0.25 * force, gain: 0.95 });
+    this.tone(v, when, { freq: 156, freqEnd: 58, decay: 0.16, gain: 0.45 });
+    this.burst(v, when, { type: 'lowpass', freq: 420, freqEnd: 120, decay: 0.4, gain: 0.6 });
+    this.burst(v, when, { type: 'bandpass', freq: 1500, q: 0.8, decay: 0.06, gain: 0.4 });
+    this.scatter(v, when + 0.03, 0.5, Math.round(8 + 12 * force), 0.1);
+  }
+
+  /** Small stones pattering down over `seconds`. */
+  private scatter(v: AudioNode, when: number, seconds: number, count: number, gain: number): void {
+    for (let i = 0; i < count; i++) {
+      const u = Math.random();
+      this.burst(v, when + seconds * u * u, { type: 'bandpass', freq: rand(1100, 5200), q: rand(3, 9), decay: rand(0.008, 0.03), gain: gain * rand(0.3, 1) * (1 - 0.6 * u) });
+    }
+  }
+
+  /** Stone splitting: a hard report, then smaller ones running away from it. */
+  crack(when: number, strength: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * (0.45 + 0.55 * strength), 0.55);
+    this.burst(v, when, { type: 'highpass', freq: 1700, decay: 0.022, gain: 0.8 });
+    this.burst(v, when, { type: 'bandpass', freq: 900, q: 1.4, decay: 0.05, gain: 0.5 });
+    this.tone(v, when, { freq: 240, freqEnd: 95, decay: 0.09, gain: 0.35 });
+    let t = when;
+    const n = Math.round(4 + 7 * strength);
+    for (let i = 0; i < n; i++) {
+      t += rand(0.012, 0.055) * (1 + i * 0.12);
+      const g = 0.5 * Math.pow(0.8, i) * rand(0.5, 1);
+      this.burst(v, t, { type: 'bandpass', freq: rand(1200, 4200), q: rand(1.5, 4), decay: rand(0.006, 0.022), gain: g });
+      if (i % 3 === 0) this.tone(v, t, { freq: rand(300, 620), freqEnd: 180, decay: 0.03, gain: g * 0.4 });
+    }
+  }
+
+  /** Old stone taking the strain: a low creak that catches and lets go. */
+  groan(when: number, amount: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * amount, 0.5);
+    let t = when;
+    let gap = rand(0.05, 0.075);
+    for (let i = 0; i < 15; i++) {
+      const g = Math.sin(((i + 0.5) / 15) * Math.PI);
+      this.burst(v, t, { type: 'bandpass', freq: rand(240, 420) + 260 * (i / 15), q: 5, decay: 0.035, gain: 0.4 * g });
+      this.tone(v, t, { freq: 96 + i * 3.2, freqEnd: 70 + i * 2, decay: 0.05, gain: 0.17 * g, type: 'triangle' });
+      t += gap;
+      gap *= rand(0.8, 0.98);
+    }
+    this.burst(v, when, { type: 'lowpass', freq: 170, attack: 0.25, decay: 0.6, gain: 0.3 });
+    this.scatter(v, when + 0.2, 0.7, 9, 0.035);
+  }
+
+  /** The loop of stone dragged over stone. Its level and pitch are set as it plays. */
+  grind(): { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode; tone: BiquadFilterNode } {
+    const { ctx } = this;
+    const source = ctx.createBufferSource();
+    source.buffer = this.grit;
+    source.loop = true;
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 2600;
+    tone.Q.value = 0.4;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const pan = ctx.createStereoPanner();
+    source.connect(tone);
+    tone.connect(gain);
+    gain.connect(pan);
+    pan.connect(this.dry);
+    const hall = ctx.createGain();
+    hall.gain.value = 0.35;
+    pan.connect(hall);
+    hall.connect(this.send);
+    source.start(ctx.currentTime, Math.random() * 2);
+    return { gain, pan, source, tone };
+  }
+
+  /** Iron: what a struck thing rings like. */
+  metal(when: number, kind: Metal, strength: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * (0.4 + 0.6 * strength), 0.6);
+    const [partials, decay, gain] = METALS[kind];
+    for (const [f, g] of partials) this.tone(v, when, { freq: f * rand(0.985, 1.015), attack: 0.002, decay: decay * rand(0.6, 1.1) * (0.4 + 0.6 * g), gain: gain * g });
+    this.burst(v, when, { type: 'highpass', freq: 3200, decay: 0.03, gain: 0.3 * gain * 4 });
+  }
+
+  /** A portcullis running in its slot. */
+  gate(when: number, up: boolean, pan = 0, level = 1): void {
+    const v = this.voice(pan, level, 0.45);
+    const n = up ? 9 : 5;
+    let t = when;
+    for (let i = 0; i < n; i++) {
+      this.tone(v, t, { freq: rand(520, 640), decay: 0.05, gain: 0.1, type: 'triangle' });
+      this.tone(v, t, { freq: rand(1500, 1900), decay: 0.035, gain: 0.05 });
+      this.burst(v, t, { type: 'bandpass', freq: rand(2200, 3400), q: 3, decay: 0.02, gain: 0.2 });
+      t += up ? rand(0.045, 0.06) : 0.03 + 0.01 * i;
+    }
+    this.tone(v, t, { freq: 150, freqEnd: 90, decay: 0.12, gain: 0.35 });
+    this.metal(t, 'ram', 0.35, pan, level * 0.7);
+  }
+
+  /** One lump of a broken figure meeting the floor. `size` 0 is a pebble, 1 a head or a base. */
+  rubble(when: number, force: number, size: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level * (0.25 + 0.75 * force) * (0.45 + 0.55 * size), 0.4);
+    const f = 330 - 220 * size;
+    this.tone(v, when, { freq: f, freqEnd: f * 0.5, decay: 0.05 + 0.12 * size, gain: 0.5 });
+    this.burst(v, when, { type: 'bandpass', freq: 2600 - 1500 * size, q: 1.6, decay: 0.03 + 0.03 * size, gain: 0.36 });
+    if (size > 0.35) this.burst(v, when, { type: 'lowpass', freq: 420, decay: 0.13, gain: 0.26 });
+  }
+
+  /** Rubble running to sand. */
+  crumble(when: number, pan = 0, level = 1): void {
+    const v = this.voice(pan, level, 0.4);
+    this.burst(v, when, { type: 'bandpass', freq: 3600, freqEnd: 2200, q: 0.6, attack: 0.15, decay: 0.8, gain: 0.045 });
+    this.scatter(v, when, 0.8, 7, 0.04);
   }
 
   /** A weapon cutting the air; ends at the blow. */
@@ -198,47 +362,38 @@ export class Synth {
     src.stop(when + 0.42);
   }
 
-  /** Weapon on stone. `strength` 1 is the blow that breaks the statue. */
+  /** A blow landing on stone. `strength` 1 is one that breaks a figure. */
   impact(when: number, strength: number, pan = 0, level = 1): void {
-    const v = this.voice(pan, level * (0.45 + 0.55 * strength), 0.6);
-    this.tone(v, when, { freq: 72, freqEnd: 31, decay: 0.5, gain: 0.8 });
-    this.tone(v, when, { freq: 190, freqEnd: 84, decay: 0.16, gain: 0.5 });
-    this.burst(v, when, { type: 'highpass', freq: 1300, decay: 0.07, gain: 0.5 });
-    this.burst(v, when, { type: 'bandpass', freq: 520, q: 0.8, decay: 0.2, gain: 0.42 });
-    // The weapon rings.
-    for (const f of [1870, 2740, 4130]) this.tone(v, when, { freq: f * rand(0.92, 1.08), decay: rand(0.3, 0.6), gain: 0.045 });
+    const v = this.voice(pan, level * (0.5 + 0.6 * strength), 0.6);
+    this.tone(v, when, { freq: 82, freqEnd: 30, decay: 0.3 + 0.3 * strength, gain: 0.85 });
+    this.tone(v, when, { freq: 210, freqEnd: 84, decay: 0.13, gain: 0.5 });
+    this.burst(v, when, { type: 'highpass', freq: 1500, decay: 0.045, gain: 0.6 });
+    this.burst(v, when, { type: 'bandpass', freq: 640, freqEnd: 300, q: 0.8, decay: 0.2, gain: 0.5 });
+    this.scatter(v, when + 0.02, 0.4, Math.round(6 + 10 * strength), 0.12);
   }
 
-  /** A statue coming apart and its rubble meeting the floor, over a second or so. */
+  /** A figure coming apart. (Its rubble makes its own noise as it lands.) */
   shatter(when: number, pan = 0, level = 1): void {
-    const v = this.voice(pan, level * 1.6, 0.55);
-    this.burst(v, when, { type: 'lowpass', freq: 190, attack: 0.02, decay: 1.2, gain: 0.5 });
-    this.burst(v, when, { type: 'bandpass', freq: 900, freqEnd: 300, q: 0.6, attack: 0.01, decay: 0.7, gain: 0.22 });
-    // Fragments knocking together and landing: dense at first, then stragglers.
-    for (let i = 0; i < 36; i++) {
+    const v = this.voice(pan, level * 1.5, 0.6);
+    this.burst(v, when, { type: 'lowpass', freq: 210, attack: 0.015, decay: 1.3, gain: 0.6 });
+    this.burst(v, when, { type: 'bandpass', freq: 1100, freqEnd: 320, q: 0.6, attack: 0.008, decay: 0.6, gain: 0.34 });
+    // The stone giving way: many cracks at once, thinning out.
+    for (let i = 0; i < 30; i++) {
       const u = Math.random();
-      const at = when + 0.02 + 1.25 * u * u;
+      const at = when + 0.005 + 0.7 * u * u;
       const fade = 1 - 0.7 * u;
-      this.burst(v, at, { type: 'bandpass', freq: rand(380, 3200), q: rand(2, 7), decay: rand(0.018, 0.06), gain: rand(0.07, 0.24) * fade });
-      if (i % 3 === 0) this.tone(v, at, { freq: rand(140, 420), freqEnd: rand(80, 140), decay: rand(0.04, 0.09), gain: 0.16 * fade });
+      this.burst(v, at, { type: 'bandpass', freq: rand(480, 3600), q: rand(1.5, 6), decay: rand(0.012, 0.05), gain: rand(0.08, 0.3) * fade });
+      if (i % 3 === 0) this.tone(v, at, { freq: rand(130, 380), freqEnd: rand(70, 130), decay: rand(0.04, 0.1), gain: 0.2 * fade });
     }
   }
 
-  /** Rubble crumbling away into light. */
-  dissolve(when: number, pan = 0, level = 1): void {
-    const v = this.voice(pan, level, 0.7);
-    for (let i = 0; i < 10; i++) {
-      this.tone(v, when + rand(0, 0.8), { freq: rand(1700, 5200), attack: rand(0.15, 0.4), decay: rand(0.6, 1.3), gain: 0.011 });
-    }
-    this.burst(v, when, { type: 'highpass', freq: 5200, attack: 0.3, decay: 1.2, gain: 0.02 });
-  }
-
-  /** A statue stirring as it is chosen. */
+  /** A piece stirring as it is chosen: a tap, and a breath of the stone under it. */
   select(when: number, pan = 0): void {
     const v = this.voice(pan, 1, 0.5);
-    this.tone(v, when, { freq: 196, attack: 0.03, decay: 0.5, gain: 0.075 });
-    this.tone(v, when, { freq: 294, attack: 0.05, decay: 0.4, gain: 0.05 });
-    this.burst(v, when, { type: 'bandpass', freq: 2400, q: 2, decay: 0.03, gain: 0.045 });
+    this.tone(v, when, { freq: 210, freqEnd: 150, decay: 0.07, gain: 0.2 });
+    this.burst(v, when, { type: 'bandpass', freq: 1500, q: 2, decay: 0.03, gain: 0.12 });
+    this.tone(v, when, { freq: 98, attack: 0.05, decay: 0.45, gain: 0.09 });
+    this.scatter(v, when + 0.05, 0.25, 4, 0.03);
   }
 
   /** A bell for check: inharmonic partials, as struck bronze has. */
@@ -263,14 +418,12 @@ export class Synth {
     this.tone(v, when, { freq: 55, freqEnd: 27, decay: 1.6, gain: 0.5 });
   }
 
-  /** A pawn remade: a rising figure of soft tones. */
-  ascend(when: number, pan = 0): void {
-    const v = this.voice(pan, 1, 0.75);
-    [392, 523, 659, 784, 1047].forEach((f, i) => {
-      this.tone(v, when + i * 0.11, { freq: f, attack: 0.03, decay: 0.9, gain: 0.05 });
-      this.tone(v, when + i * 0.11, { freq: f * 2.01, attack: 0.05, decay: 0.6, gain: 0.014 });
-    });
-    this.burst(v, when + 0.2, { type: 'highpass', freq: 4800, attack: 0.4, decay: 1, gain: 0.018 });
+  /** Something rising out of the board: a long low swell with stone moving in it. */
+  rising(when: number, seconds: number, pan = 0): void {
+    const v = this.voice(pan, 1, 0.7);
+    this.tone(v, when, { freq: 38, freqEnd: 72, attack: seconds * 0.8, decay: 0.7, gain: 0.5 });
+    this.tone(v, when, { freq: 57, freqEnd: 108, attack: seconds * 0.85, decay: 0.6, gain: 0.22 });
+    this.burst(v, when, { type: 'lowpass', freq: 140, freqEnd: 380, attack: seconds * 0.8, decay: 0.5, gain: 0.4 });
   }
 
   /** One crackle of a brazier. */

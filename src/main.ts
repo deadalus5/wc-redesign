@@ -176,7 +176,7 @@ async function boot(): Promise<void> {
   });
   scene.add(fx.group);
   pipeline.overlay.add(fx.overlay);
-  const shatter = new ShatterSystem(physics, cast, scene, fx);
+  const shatter = new ShatterSystem(physics, cast, fx);
   cinema = new Cinema(rig, pipeline, hud);
   cinema.scenery = hall.brazierPositions.map((b) => ({ x: b.x, z: b.z, radius: 0.7, height: 3 }));
   const viewer = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 30 };
@@ -212,7 +212,7 @@ async function boot(): Promise<void> {
       (c.material as THREE.MeshStandardMaterial).emissiveIntensity = 5 * ((lights.braziers[i].userData.flicker as number | undefined) ?? 1);
     });
     const gameDt = director.update(dt);
-    for (const a of cast.actors) if (a.alive) a.updateLife(dt);
+    cast.update(dt, gameDt);
     if (shatter.active) physics.update(gameDt);
     shatter.update(gameDt);
     fx.update(gameDt);
@@ -282,7 +282,7 @@ async function boot(): Promise<void> {
     });
   }
 
-  installDebugApi({ scene, camera, pipeline, lights, cast, kit, loop, rig, game, controller, markers, perf, stress, director, frame, shatter, cinema, reflection, boot, engine, opponent, online, profile, mobile });
+  installDebugApi({ scene, camera, pipeline, lights, cast, kit, loop, rig, game, controller, markers, perf, stress, director, frame, shatter, fx, cinema, reflection, boot, engine, opponent, online, profile, mobile });
 }
 
 boot().catch((err) => {

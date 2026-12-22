@@ -37,19 +37,27 @@ function fft(re: Float32Array, im: Float32Array): void {
 }
 
 const SOUNDS: Record<string, [number, (s: Synth, t: number) => void]> = {
-  'footstep light': [0.8, (s, t) => s.footstep(t, 0.2)],
-  'footstep heavy': [0.9, (s, t) => s.footstep(t, 1)],
-  landing: [1.4, (s, t) => s.landing(t, 0.8)],
+  'knock light': [0.8, (s, t) => s.knock(t, 0.3, 0.6)],
+  'knock heavy': [0.9, (s, t) => s.knock(t, 1, 1)],
+  slam: [2, (s, t) => s.slam(t, 1)],
+  'grind (heavy, fast)': [2, (s, t) => s.grind().gain.gain.setValueAtTime(0.7, t)],
+  groan: [1.8, (s, t) => s.groan(t, 1)],
   whoosh: [0.9, (s, t) => s.whoosh(t, 1)],
+  crack: [1.2, (s, t) => s.crack(t, 1)],
   'impact stagger': [1.6, (s, t) => s.impact(t, 0.45)],
   'impact kill': [1.8, (s, t) => s.impact(t, 1)],
+  'sword on stone': [2.2, (s, t) => (s.impact(t, 1), s.metal(t, 'sword', 1))],
+  'mace on stone': [1.6, (s, t) => (s.impact(t, 0.7), s.metal(t, 'mace', 0.7))],
+  'ram on stone': [2, (s, t) => (s.impact(t, 1), s.metal(t, 'ram', 1))],
+  gate: [1.6, (s, t) => s.gate(t, true)],
   shatter: [2.6, (s, t) => s.shatter(t)],
-  'kill (impact + shatter)': [2.8, (s, t) => (s.impact(t, 1), s.shatter(t))],
-  dissolve: [2.6, (s, t) => s.dissolve(t)],
+  'rubble large': [0.9, (s, t) => s.rubble(t, 1, 1)],
+  'rubble small': [0.7, (s, t) => s.rubble(t, 0.6, 0.1)],
+  crumble: [1.8, (s, t) => s.crumble(t)],
   select: [1.2, (s, t) => s.select(t)],
   'check bell': [3.4, (s, t) => s.bell(t)],
   finale: [5.5, (s, t) => s.finale(t)],
-  ascend: [2.6, (s, t) => s.ascend(t)],
+  rising: [3, (s, t) => s.rising(t, 1.6)],
   'ambience 4s': [4, (s, t) => void s.ambience(t, 3.9)],
 };
 

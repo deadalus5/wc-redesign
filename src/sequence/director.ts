@@ -3,7 +3,7 @@ import { smoothstep } from '../core/math';
 import type { Presenter } from '../game/controller';
 import { planCapture } from './capture';
 import { planQuietMove, type Stage } from './moves';
-import { planCheckmate } from './special';
+import { mate, planCastle, promote } from './special';
 import type { Timeline } from './timeline';
 
 /** What the director needs: the stage minus the hooks it provides itself. */
@@ -105,9 +105,10 @@ export class Director implements Presenter {
   }
 
   present(event: MoveEvent): Promise<void> {
-    const tl = event.captured && event.capturedSquare ? planCapture(this.stage, event) : planQuietMove(this.stage, event);
-    if (event.checkmate) tl.extend(planCheckmate(tl, this.stage, event.color === 'w' ? 'b' : 'w', tl.duration + 0.25));
-    this.timeline = tl;
+    const plan = event.captured && event.capturedSquare ? planCapture(this.stage, event) : event.castle ? planCastle(this.stage, event) : planQuietMove(this.stage, event);
+    if (event.promotion) promote(plan, this.stage, event);
+    if (event.checkmate) mate(plan, this.stage, event);
+    this.timeline = plan.scene.close(plan.end + 0.05);
     this.speed = this.baseSpeed;
     return new Promise<void>((resolve, reject) => {
       this.finish = resolve;
