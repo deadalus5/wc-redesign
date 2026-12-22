@@ -28,7 +28,7 @@ walking, only great weights that rock, grind, slide and fall.
 
 ![A king has just cleaved a rook from the battlements down](docs/fight.jpg)
 
-The fights run six to nine seconds. Stone chips where a blow lands, cracks run from the place,
+The fights run five to nine seconds. Stone chips where a blow lands, cracks run from the place,
 weapons and arms are torn off, and what is left goes to pieces as real rigid bodies. A pawn that
 crosses the board cracks open and something greater rises through the floor. A mated king lets
 go of his sword, cracks from the floor up, and goes over like any other king.
