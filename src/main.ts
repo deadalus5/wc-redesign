@@ -247,7 +247,7 @@ async function boot(): Promise<void> {
   await pipeline.renderer.compileAsync(scene, camera);
   rig.update(0);
   const warmStart = performance.now();
-  const warmed = warmUp({ pipeline, cast, fx, markers, stage: director.stage, physics });
+  const warmed = warmUp({ pipeline, markers, physics, rig, stage: director.stage });
   const boot = { warmUpMs: Math.round(performance.now() - warmStart), ...warmed };
   // (Touch: measure the device and choose the level to draw at; take up a game left unfinished.)
   if (mobile) await mobile.begin((what) => loading.progress(steps / (steps + 1), what));

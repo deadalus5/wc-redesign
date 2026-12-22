@@ -329,31 +329,30 @@ const M3 SWORD = rotX(rad(-3.0f));
 S sword(V3 p) {
   V3 q = SWORD.inv(p - GRIP);  // blade along -y, flat facing z
   S out{1e9f, IRON};
-  // Blade.
+  // Blade: a slab, as broad as his hand is long, with a fuller down the middle of it.
   float y = -q.y;
   if (y > 0.05f) {
     float t = sat((y - 0.13f) / 0.98f);
-    float w = mix(0.0525f, 0.036f, t);
-    float tip = smooth(0.0f, 0.14f, 1.115f - y);
-    if (y > 0.93f) w *= std::pow(sat((1.075f - y) / 0.145f), 0.62f);
-    (void)tip;
-    float th = 0.0150f * mix(1.0f, 0.72f, t);
+    float w = mix(0.0800f, 0.0540f, t);
+    if (y > 0.86f) w *= std::pow(sat((1.075f - y) / 0.215f), 0.66f);
+    float th = 0.0225f * mix(1.0f, 0.74f, t);
     float ax = std::fabs(q.x);
-    // Lens section with a fuller.
-    float bevel = std::fabs(q.z) - th * (1 - 0.86f * sat(ax / std::max(w, 0.001f)));
-    float d = std::max(bevel * 0.95f, std::max((ax - w) * 0.8f, y - 1.075f));
+    // Flat in the middle, ground to an edge along either side.
+    float ground = sat((ax - w * 0.50f) / std::max(w * 0.50f, 0.001f));
+    float bevel = std::fabs(q.z) - th * (1 - 0.88f * ground);
+    float d = std::max(bevel * 0.90f, std::max((ax - w) * 0.8f, y - 1.075f));
     d = std::max(d, 0.10f - y);
-    float full = std::max(ax - 0.0115f, std::max(y - 0.80f, 0.16f - y));
-    d = scut(d, std::max(full, 0.0092f - std::fabs(q.z)), 0.004f);
+    float full = std::max(ax - 0.0185f, std::max(y - 0.74f, 0.17f - y));
+    d = scut(d, std::max(full, 0.0140f - std::fabs(q.z)), 0.005f);
     out = {d, IRON};
   }
   // Guard: a heavy bar that thickens to paws at the ends.
   V3 g = q + V3(0, 0.125f, 0);
   float ax = std::fabs(g.x);
-  float gh = 0.0170f + 0.014f * sq(sat((ax - 0.05f) / 0.13f));
-  float gd = box(g + V3(0, 0.20f * ax * ax * 1.6f, 0), V3(0.190f, gh, 0.0190f), 0.006f);
+  float gh = 0.0210f + 0.018f * sq(sat((ax - 0.07f) / 0.13f));
+  float gd = box(g + V3(0, 0.20f * ax * ax * 1.6f, 0), V3(0.205f, gh, 0.0270f), 0.007f);
   out = uni(out, S{gd * 0.9f, METAL});
-  out = uni(out, S{box(turnZ(V3(g.x, g.y, std::fabs(g.z) - 0.016f), PI / 4), V3(0.024f, 0.024f, 0.012f), 0.004f), METAL});
+  out = uni(out, S{box(turnZ(V3(g.x, g.y, std::fabs(g.z) - 0.024f), PI / 4), V3(0.028f, 0.028f, 0.013f), 0.004f), METAL});
   // Grip, wound with wire.
   float gr = cylinder(q - V3(0, 0.005f, 0), 0.0205f, 0.125f, 0.004f);
   float an = std::atan2(q.x, q.z);
@@ -403,7 +402,7 @@ Piece makeKing() {
   addHand(k, "lFore", "l", lh, true, h, 0);
   addHand(k, "rFore", "r", rh, false, h, 0);
 
-  Part sw{"sword", "torso", GRIP, {-0.21f, 0.20f, 0.20f}, {0.21f, 1.56f, 0.46f}, sword};
+  Part sw{"sword", "torso", GRIP, {-0.225f, 0.20f, 0.20f}, {0.225f, 1.56f, 0.46f}, sword};
   sw.tris = 1.4f;
   k.parts.push_back(sw);
 

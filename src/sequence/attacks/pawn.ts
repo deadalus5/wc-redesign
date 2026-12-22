@@ -62,6 +62,7 @@ export function bash(f: Fight): number {
   a.lean.go(h1 - 0.12, 0.12, [0, 0.08 + short * 0.6], into(2)).go(h1 + 0.06, 0.3, [0, 0]);
   f.blow(h1, { with: ['shield', 'shield'], dir: [0, 0.1, 1], strength: 0.58, crack: 0.6 });
   f.stagger(h1, { push: 0.15, lean: 0.2, bow: 0.26 });
+  f.disarm(h1 + 0.03, [1.1, 1.3, 1.6]);
   f.strain(h1 + 0.42, aim.waist, 'torso', 0.55, 0.55);
 
   // After it, and up on the front of its base for the reach.
@@ -79,7 +80,7 @@ export function bash(f: Fight): number {
   const y2 = Math.min(1.2, aim.head);
   const reach = f.surface(y2);
   const need = Math.max(0, reach - 0.72);
-  a.lean.go(h2 - 0.13, 0.13, [0, 0.1 + need * 0.45], into(2));
+  a.lean.go(h2 - 0.13, 0.13, [0, 0.1 + need * 0.75], into(2));
   a.waist.go(h2 - 0.13, 0.13, [0.3, 0.22, 0], into(2));
   a.neck.go(h2 - 0.13, 0.13, [-0.2, 0, 0]);
   a.bring('mace', h2 - 0.13, 0.13, at([-0.06, Math.min(1.12, y2 + 0.02), 0.44], [0, y2, 0.44 + HEADED], [0, -1, 0.1]), into(1.8));
@@ -89,6 +90,7 @@ export function bash(f: Fight): number {
   a.bring('shield', h2 - 0.1, 0.24, tool([0.27, 0.78, 0.14], [0.3, -1, 0.1], [0.7, 0.05, 0.7]));
   f.kill(
     h2,
+    ['maceHead', 'mace'],
     () => {
       const p = f.attacker.point('maceHead', 'mace');
       stage.fx.impact(p, f.world([0.15, -0.5, 1]), 1, victim.side, 'mace');
@@ -96,7 +98,6 @@ export function bash(f: Fight): number {
     },
     { collapse: [0.1, 0, 0.8] },
   );
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: y2 });
   scene.at(h2 + 0.1, () => scene.shake(f.middle(0), 0.5));
   a.lean.go(h2 + 0.3, 0.3, [0, 0]);
 
@@ -162,6 +163,7 @@ export function uppercut(f: Fight): number {
   a.neck.go(h2, 0.2, [-0.3, -0.2, 0]);
   f.kill(
     h2,
+    ['maceHead', 'mace'],
     () => {
       const p = f.attacker.point('maceHead', 'mace');
       stage.fx.impact(p, f.world([0.05, 1, 0.6]), 1, victim.side, 'mace');
@@ -170,7 +172,6 @@ export function uppercut(f: Fight): number {
     },
     { collapse: [0, 0, 0.8] },
   );
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: y2 });
   scene.at(h2 + 0.1, () => scene.shake(f.middle(0), 0.4));
   rock(a, h2 + 0.16, 0.05, Math.PI, { knocks: 2 });
   a.lean.go(h2 + 0.02, 0.2, [0, 0]);

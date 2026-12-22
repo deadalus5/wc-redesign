@@ -2,12 +2,14 @@
 import { rock, slide } from '../../anim/gaits';
 import { hold, tool, type Goal, type Score } from '../../anim/score';
 import { heave, into, linear, out, soft, type Vec } from '../../anim/track';
-import { HEAD, LEFT_LIMB } from '../figures';
-import type { Fight } from '../fight';
+import { HEAD, HELD, LEFT_LIMB } from '../figures';
+import type { Fight, Weapon } from '../fight';
 
 /** The sword's grip here, its blade laid through a point; `edge` is the way it cuts. */
 const through = (at: Vec, point: Vec, edge: Vec): Goal => tool(at, [point[0] - at[0], point[1] - at[1], point[2] - at[2]], edge);
 
+/** The whole length of the blade. */
+const EDGE: Weapon = ['swordGrip', 'swordTip', 'sword'];
 const READY = tool([0, 1.42, 0.5], [0, 0.9, 0.35], [0, -0.35, 0.9]);
 
 /** Off its rest, up in front of him, and round into both fists. Returns when he stands ready. */
@@ -59,17 +61,8 @@ export function cleave(f: Fight): number {
   a.bring('sword', h1 - 0.13, 0.13, through([-0.02, Math.min(1.5, shoulder + 0.22), 0.6], [-0.24, shoulder, D - 0.06], [0.45, -0.88, 0.1]), into(1.7));
   a.bring('sword', h1, 0.13, through([0.1, 1.14, 0.58], [0.06, Math.max(0.5, shoulder - 0.62), D - 0.1], [0.5, -0.86, 0.1]), out(2));
   a.waist.go(h1, 0.16, [0.42, 0.3, 0.04], out(2));
-  const limb = LEFT_LIMB[f.on];
-  f.blow(h1, {
-    with: () => a.world([D - 0.06, -0.24], shoulder),
-    dir: [0.35, -0.8, 0.45],
-    strength: 0.62,
-    metal: 'sword',
-    crack: 0.7,
-    then: () => {
-      if (limb.length) stage.shatter.drop(f.victim, { parts: limb, motion: (_p, o) => f.world([-1.1, -0.4, 0.5], o), spin: f.world([0.5, 0, 4]), tough: 2 });
-    },
-  });
+  f.blow(h1, { with: EDGE, dir: [0.35, -0.8, 0.45], strength: 0.62, metal: 'sword', crack: 0.7 });
+  f.disarm(h1, [-1.4, 0.2, 0.7], LEFT_LIMB[f.on], f.on === 'p' ? [] : HELD[f.on]);
   f.stagger(h1, { push: 0.07, lean: 0.12, side: -0.35, twist: 0.4, bow: 0.12, tilt: 0.16 });
   f.strain(h1 + 0.34, aim.waist + 0.1, 'torso', 0.55, 0.45);
 
@@ -93,6 +86,7 @@ export function cleave(f: Fight): number {
   a.neck.go(h2, 0.18, [0, -0.26, 0], out(2));
   f.kill(
     h2,
+    EDGE,
     () => {
       const at = f.middle(crown);
       stage.fx.impact(at, f.world([0, -1, 0.25]), 1, f.victim.side, 'sword');
@@ -143,8 +137,9 @@ export function behead(f: Fight): number {
   a.bring('sword', h1 - 0.13, 0.13, through([0.12, Math.max(1.06, y1 + 0.06), 0.6], [0.2, y1, D], [-1, 0, 0]), into(1.7));
   a.bring('sword', h1 + 0.02, 0.2, through([0.2, Math.max(1.06, y1 + 0.1), 0.54], [0.36, y1 + 0.08, D - 0.1], [-1, 0, 0]), out(2));
   a.waist.go(h1 + 0.02, 0.2, [0.12, 0.06, 0], out(2));
-  f.blow(h1, { with: () => a.world([D, 0.2], y1), dir: [-1, 0.1, 0.2], strength: 0.6, metal: 'sword', crack: 0.8, body: true });
+  f.blow(h1, { with: EDGE, dir: [-1, 0.1, 0.2], strength: 0.6, metal: 'sword', crack: 0.8, body: true });
   f.stagger(h1, { push: 0.1, lean: 0.17, side: 1.25, twist: 0.5, bow: -0.1, tilt: -0.22 });
+  f.disarm(h1 + 0.02, [-2.4, 1.2, 0.7]);
   f.strain(h1 + 0.4, aim.neck, HEAD[f.on], 0.4, 0.5);
 
   // Two: wound up behind his right shoulder; the head goes, and the rest does not know it yet.
@@ -161,12 +156,13 @@ export function behead(f: Fight): number {
   f.shoot(h2 - 0.4, 'kill', { top: Math.max(2.6, f.victim.height + 0.35) });
   a.waist.go(h2 - 0.13, 0.13, [0.02, 0.08, 0], into(1.8));
   a.neck.go(h2 - 0.13, 0.13, [0, 0, 0], into(1.8));
-  a.bring('sword', h2 - 0.13, 0.13, through([-0.06, g2, 0.6], [0, y2, D], [1, 0, 0]), into(1.8));
+  a.bring('sword', h2 - 0.13, 0.13, through([-0.06, g2, 0.6], [0, y2, D + (f.on === 'n' ? 0.12 : 0)], [1, 0, 0]), into(1.8));
   a.bring('sword', h2, 0.18, tool([0.42, g2 + 0.02, 0.38], [0.92, 0.04, 0.3], [0.2, 0, -1]), out(1.7));
   a.waist.go(h2, 0.2, [0.62, 0.06, 0], out(2));
   a.neck.go(h2, 0.24, [-0.45, 0, 0], out(2));
   f.kill(
     h2,
+    EDGE,
     () => {
       stage.fx.impact(f.middle(y2), f.world([1, 0.12, 0.1]), 0.9, f.victim.side, 'sword');
       stage.fx.crack(f.middle(y2), 1, f.victim.side);

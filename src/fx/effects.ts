@@ -212,7 +212,7 @@ export class Effects {
     if (metal) {
       this.flash.position.copy(point).addScaledVector(dir, -0.25);
       this.flash.position.y += 0.2;
-      this.flashLevel = Math.max(this.flashLevel, 0.8 + 1.6 * strength);
+      this.flashLevel = Math.max(this.flashLevel, 0.45 + 1.05 * strength);
       const sparks = Math.round(6 + 16 * strength);
       for (let i = 0; i < sparks; i++) {
         randomUnit(rng, _r);

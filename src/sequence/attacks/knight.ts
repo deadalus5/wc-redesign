@@ -31,12 +31,12 @@ function up(s: Score, at: number, seconds: number, high: number): number {
 }
 
 /** Both forefeet out and down, `seconds` to the blow; `deep` is how far they carry through. */
-function down(s: Score, hit: number, seconds: number, deep: number): void {
-  s.lean.go(hit - seconds, seconds, [0, 0.14], into(2.2));
+function down(s: Score, hit: number, seconds: number, deep: number, reach = 0): void {
+  s.lean.go(hit - seconds, seconds, [0, 0.14 + reach], into(2.2));
   s.turn('neck', hit - seconds, seconds, [0, 0.26, 0], into(2)).turn('head', hit - seconds, seconds, [0, 0.12, 0], into(2));
   s.turn('lLeg', hit - seconds, seconds, [0, -1.34, 0], into(1.8)).turn('lHoof', hit - seconds, seconds, [0, 0.12, 0], into(1.8));
   s.turn('rLeg', hit - seconds, seconds, [0, -1.22, 0], into(1.8)).turn('rHoof', hit - seconds, seconds, [0, 0.08, 0], into(1.8));
-  s.lean.go(hit, 0.16, [0, 0.14 + 0.1 * deep], out(2));
+  s.lean.go(hit, 0.16, [0, 0.14 + reach + 0.1 * deep], out(2));
   s.turn('lLeg', hit, 0.16, [0, -1.34 + 0.75 * deep, 0], out(1.7)).turn('rLeg', hit, 0.16, [0, -1.22 + 0.7 * deep, 0], out(1.7));
   s.turn('neck', hit, 0.18, [0, 0.36, 0], out(2)).turn('head', hit, 0.18, [0, 0.26, 0], out(2));
 }
@@ -46,6 +46,7 @@ export function trample(f: Fight): number {
   const { a, aim, scene, stage, victim } = f;
   const y = Math.min(1.05, aim.chest);
   f.standFor(0.86, y, 0.05);
+  const reach = Math.min(0.14, f.short(0.86, y, 0.05) * 0.9);
   const set = f.begin(4.5);
   f.notice(0.2);
   // It lands before it, and the board jumps.
@@ -61,10 +62,11 @@ export function trample(f: Fight): number {
 
   const top1 = up(a, land + 0.5, 0.55, 0.92);
   const h1 = top1 + 0.12 + 0.15;
-  down(a, h1, 0.15, 0.55);
+  down(a, h1, 0.15, 0.55, reach);
   const feet = (): THREE.Vector3 => f.attacker.point('lFoot', 'lHoof').add(f.attacker.point('rFoot', 'rHoof')).multiplyScalar(0.5);
   f.blow(h1, { with: feet, dir: [0, -0.5, 1], strength: 0.68, crack: 0.75, body: true });
   f.stagger(h1, { push: 0.14, lean: 0.17, bow: 0.3 });
+  f.disarm(h1 + 0.02, [1.2, 0.6, 1.9]);
   f.strain(h1 + 0.4, aim.waist, 'root', 0.7, 0.6);
 
   // Again, higher, and this time with all its weight behind the feet.
@@ -82,9 +84,10 @@ export function trample(f: Fight): number {
     if (u < 1) g.up += 0.34 * 4 * u * (1 - u);
   });
   a.here = [x + 0.2, 0];
-  down(a, h2, 0.17, 1);
+  down(a, h2, 0.17, 1, reach);
   f.kill(
     h2,
+    feet,
     () => {
       const p = feet();
       stage.fx.impact(p, f.world([0, -0.6, 1]), 1, victim.side);
@@ -92,7 +95,6 @@ export function trample(f: Fight): number {
     },
     { collapse: [0, 0, 0.8] },
   );
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: y });
   scene.at(h2 + 0.16, () => scene.shake(f.middle(0), 0.9));
   settle(a, h2 + 0.75);
 
@@ -110,8 +112,22 @@ export function descend(f: Fight): number {
   f.gap = Math.min(f.distance, f.least + 0.25);
   const set = f.begin(4.5);
   f.notice(0.15);
+  // It stamps, once and again, and the whole board feels it.
+  let t = set;
+  for (const high of [0.45, 0.62]) {
+    const top = up(a, t, 0.34, high);
+    down(a, top + 0.17, 0.12, 0.3);
+    const hit = top + 0.17;
+    a.lean.go(hit - 0.12, 0.12, [0, 0], into(2));
+    scene.at(hit, () => {
+      const p = f.attacker.root.position.clone();
+      stage.fx.slam(p, f.attacker.radius, 0.35 + 0.3 * high);
+      scene.shake(p, 0.4 + high * 0.3);
+    });
+    t = hit + 0.12;
+  }
   // It gathers itself.
-  const t0 = up(a, set, 0.62, 1.0);
+  const t0 = up(a, t, 0.62, 1.0);
   f.shoot(Math.max(0.5, set - 0.05), 'wide', { top: 3.2, lead: -Math.min(1.2, f.distance - f.gap) });
   const go = t0 + 0.24;
   const apex = height(f, victim.height + 0.8);
@@ -136,6 +152,11 @@ export function descend(f: Fight): number {
   f.shoot(h - 0.4, 'kill', { top: Math.max(3.1, victim.height + 1.0), from: -18, lead: 0.4 });
   f.kill(
     h,
+    // The part of its base that is nearest over the victim.
+    () => {
+      const p = f.attacker.root.position.clone();
+      return p.add(f.middle(p.y).sub(p).clampLength(0, f.attacker.radius));
+    },
     () => {
       const p = f.middle(aim.crown);
       stage.fx.impact(p, new THREE.Vector3(0, -1, 0), 1, victim.side);
@@ -143,7 +164,6 @@ export function descend(f: Fight): number {
     },
     { collapse: [0, 0, 0] },
   );
-  f.contacts.push({ time: +h.toFixed(2), gap: 0, height: aim.crown });
   scene.at(land, () => {
     stage.shatter.strike(f.middle(0.1), 0.55, 4.2);
   });

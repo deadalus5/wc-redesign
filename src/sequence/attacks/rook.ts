@@ -1,4 +1,5 @@
 // The rook: a tower with a ram behind its gate, and a great deal of weight above it.
+import * as THREE from 'three';
 import { rock, slide } from '../../anim/gaits';
 import { grind, heave, into, linear, out, soft } from '../../anim/track';
 import type { Fight } from '../fight';
@@ -41,6 +42,7 @@ export function ram(f: Fight): number {
   a.lean.go(h1 - 0.12, 0.12, [0, 0.05], into(2)).go(h1 + 0.02, 0.24, [0, 0], out(2));
   f.blow(h1, { with: ['ram', 'ram'], dir: [0, 0.05, 1], strength: 0.72, metal: 'ram', crack: 0.75, body: true });
   f.stagger(h1, { push: 0.24, lean: 0.2, bow: -0.16 });
+  f.disarm(h1 + 0.02, [1.3, 1.5, 2.2]);
   rock(a, h1 + 0.05, 0.04, Math.PI, { knocks: 2 });
   f.strain(h1 + 0.36, aim.waist, 'torso', 0.65, 0.6);
   a.shift('ram', h1 + 0.2, 0.4, [0, 0, 0.06], soft);
@@ -49,9 +51,9 @@ export function ram(f: Fight): number {
   const back = Math.max(-0.12, at1 - 0.72);
   const w2 = h1 + 0.5;
   const away = slide(a, w2, [back, 0], { speed: 1.5, up: 0.2, down: 0.2, lean: 0.02 });
-  a.lean.go(away - 0.12, 0.5, [0, -0.085], heave(0.4, 2));
+  a.lean.go(away - 0.12, 0.62, [0, -0.1], heave(0.4, 2));
   a.turn('eyes', away - 0.1, 0.24, [0.14, 0, 0], grind(2, 0.6)).turn('eyes', away + 0.2, 0.2, [0, 0, 0], grind(2, 0.6));
-  const gone = away + 0.5;
+  const gone = away + 0.62;
   // The victim stands a push farther off than before.
   const reach = f.distance + 0.24 - (RAM + OUT) - 0.22;
   const run = reach - back;
@@ -63,6 +65,7 @@ export function ram(f: Fight): number {
   a.shift('ram', h2 - 0.12, 0.12, [0, 0, OUT + 0.05], into(2));
   f.kill(
     h2,
+    ['ram', 'ram'],
     () => {
       const p = f.attacker.point('ram', 'ram');
       stage.fx.impact(p, f.world([0, 0.05, 1]), 1, victim.side, 'ram');
@@ -71,7 +74,6 @@ export function ram(f: Fight): number {
     },
     { collapse: [0, 0, 1] },
   );
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: y });
   slide(a, h2 + 0.01, [reach + 0.16, 0], { speed: 2.4, up: 0.01, down: 0.18 });
   a.lean.go(h2 + 0.02, 0.4, [0, 0]);
   scene.at(h2, () => scene.shake(f.middle(0), 0.9));
@@ -101,7 +103,7 @@ export function topple(f: Fight): number {
   scene.at(bump, () => {
     const p = f.middle(0.14).addScaledVector(f.world([0, 0, -1]), victim.radius);
     stage.fx.impact(p, f.world([0, 0, 1]), 0.4, victim.side);
-    f.contacts.push({ time: +scene.time.toFixed(2), gap: 0, height: 0.14 });
+    f.touch(() => f.attacker.root.position.clone().addScaledVector(f.world([0, 0, 1]), f.attacker.radius).setY(0.14));
   });
   f.stagger(bump, { push: 0.14, lean: 0.14, bow: -0.14 });
   f.strain(bump + 0.12, 0.35, 'root', 0.5, 0.5);
@@ -125,6 +127,8 @@ export function topple(f: Fight): number {
   f.shoot(go - 0.05, 'kill', { top: Math.max(2.35, victim.height + 0.15), from: -20 });
   f.kill(
     h,
+    // The front of its battlements.
+    () => f.attacker.root.localToWorld(new THREE.Vector3(0, 1.5, 0.42)),
     () => {
       const p = f.middle(crown);
       stage.fx.impact(p, f.world([0, -0.8, 0.6]), 1, victim.side);
@@ -133,7 +137,6 @@ export function topple(f: Fight): number {
     },
     { collapse: [0, 0, 0.8], grand: true },
   );
-  f.contacts.push({ time: +h.toFixed(2), gap: 0, height: crown });
   const down = h + 0.26;
   a.lean.go(h, 0.26, [0, 1.12], linear);
   scene.at(down, () => {

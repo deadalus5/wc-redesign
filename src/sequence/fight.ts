@@ -8,7 +8,7 @@ import type { Angle } from '../cinema/cinema';
 import { squareCentre, yawTowards } from '../game/squares';
 import type { Actor } from '../pieces/actor';
 import type { PieceType } from '../pieces/kit';
-import { frontAt, HEIGHTS, nearest, type Heights, type Touch } from './figures';
+import { frontAt, HEIGHTS, HELD, LOST, nearest, type Heights, type Touch } from './figures';
 import type { Stage } from './moves';
 import { Scene } from './scene';
 import { turnTo } from './walks';
@@ -21,9 +21,11 @@ export interface Contact {
   height: number;
 }
 
+/** What lands: a mark carried by a part, an edge between two marks of a part, or any point. */
+export type Weapon = [mark: string, part: string] | [from: string, to: string, part: string] | (() => THREE.Vector3);
+
 export interface Blow {
-  /** The point of the weapon that lands: a mark carried by a part, or anywhere. */
-  with: [mark: string, part: string] | (() => THREE.Vector3);
+  with: Weapon;
   /** Which way it is going, from the attacker's side of things: to its left, up, ahead. */
   dir: Vec;
   /** 1 is a blow that breaks a figure. */
@@ -209,7 +211,8 @@ export class Fight {
         v.neck.go(at, 0.32, [0, 0.06, 0]);
         break;
       case 'b':
-        v.bring('staff', at, 0.42, tool([-0.16, 1.22, 0.4], [-0.42, 0.86, 0.25], [0, 0, 1]));
+        // (Across its body and upright, or the crook hangs in the attacker's face.)
+        v.bring('staff', at, 0.42, tool([-0.15, 1.2, 0.37], [-0.66, 0.74, -0.1], [0, 0, 1]));
         v.bring('l', at, 0.42, hold('staff', -0.3)).fingers.l.go(at, 0.42, [2]);
         v.waist.go(at, 0.4, [-0.18, -0.03, 0]);
         break;
@@ -243,13 +246,30 @@ export class Fight {
     return this.victim.root.position.clone().setY(height);
   }
 
+  /** Where a weapon and the victim are nearest to each other at this moment; it is noted as a contact. */
+  touch(weapon: Weapon, body = false): Touch {
+    const { attacker, victim, scene } = this;
+    let touch: Touch;
+    if (typeof weapon === 'function') touch = nearest(victim, weapon(), body);
+    else if (weapon.length === 2) touch = nearest(victim, attacker.point(weapon[0], weapon[1]), body);
+    else {
+      const a = attacker.point(weapon[0], weapon[2]);
+      const b = attacker.point(weapon[1], weapon[2]);
+      touch = nearest(victim, a, body);
+      for (let i = 1; i <= 16; i++) {
+        const t = nearest(victim, a.clone().lerp(b, i / 16), body);
+        if (t.gap < touch.gap) touch = t;
+      }
+    }
+    this.contacts.push({ time: +scene.time.toFixed(2), gap: +touch.gap.toFixed(3), height: +touch.at.y.toFixed(2) });
+    return touch;
+  }
+
   /** A weapon lands on the victim: chips, sparks, sound, and a crack that runs from the place. */
   blow(at: number, b: Blow): void {
     const { scene, stage, victim } = this;
     scene.at(at, () => {
-      const from = typeof b.with === 'function' ? b.with() : this.attacker.point(b.with[0], b.with[1]);
-      const touch = nearest(victim, from, b.body);
-      this.contacts.push({ time: +scene.time.toFixed(2), gap: +touch.gap.toFixed(3), height: +touch.at.y.toFixed(2) });
+      const touch = this.touch(b.with, b.body);
       stage.fx.impact(touch.at, this.world(b.dir), b.strength, victim.side, b.metal);
       if (b.crack) this.crack(touch, b.crack);
       b.then?.(touch);
@@ -297,11 +317,58 @@ export class Fight {
     return still;
   }
 
-  /** The blow that ends it. */
-  kill(at: number, how: () => void, o: { grand?: boolean; collapse?: Vec | null } = {}): void {
+  /**
+   * A hard blow costs the victim something: it flies off at `dir` (to the attacker's left, up,
+   * ahead, metres per second), turning over as it goes. By default whatever this design loses first.
+   */
+  disarm(at: number, dir: Vec, ...lost: string[][]): void {
+    const { scene, stage, v, victim } = this;
+    const things = (lost.length ? lost : [LOST[this.on]]).filter((parts) => parts.length > 0);
+    if (!things.length) return;
+    scene.at(at, () => {
+      things.forEach((parts, i) => {
+        const k = 1 - 0.3 * i;
+        stage.shatter.drop(victim, { parts, motion: (_p, o) => this.world([dir[0] * k, dir[1], dir[2] * k], o), spin: this.world([dir[2] * 1.8, 0.8 - 2 * i, -dir[0] * 1.8]), tough: 6 });
+      });
+    });
+    if (!things.flat().some((part) => HELD[this.on].includes(part)) || this.on === 'p') return;
+    // Its hands are empty: the one that was struck goes wide, and both come up against the next.
+    const { x, y } = victim.template.marks.lShoulder;
+    v.bring('r', at, 0.16, palm([-x - 0.3, y - 0.14, 0.18], [-0.75, 0.3, 0.55], [0.3, -0.3, 0.9]), out(2));
+    v.bring('r', at + 0.34, 0.42, palm([-x - 0.1, y + 0.03, 0.38], [-0.18, 0.95, 0.2], [0.05, -0.15, 1]));
+    v.bring('l', at + 0.05, 0.36, palm([x + 0.02, y + 0.09, 0.36], [0.1, 0.96, 0.2], [0, -0.15, 1]));
+    v.fingers.r.go(at, 0.14, [0.1]).go(at + 0.4, 0.3, [0.45]);
+    v.fingers.l.go(at, 0.3, [0.4]);
+  }
+
+  /** A hand has it by the throat: what it held falls to the floor, and its own go to the arm that holds it. */
+  choke(at: number, until: number): void {
+    const { scene, stage, v, victim, on, aim } = this;
+    if (HELD[on].length) scene.at(at + 0.16, () => stage.shatter.drop(victim, { parts: HELD[on], motion: (_p, o) => this.world([0.5, 0.2, -0.1], o), spin: this.world([0.3, 0.4, -1.1]), tough: 8 }));
+    if (on === 'r') return;
+    if (on === 'n') {
+      // A horse kicks.
+      for (let t = at + 0.3, i = 0; t < until - 0.3; t += 0.19, i++) {
+        v.turn(i % 2 ? 'lLeg' : 'rLeg', t, 0.17, [0, -0.95, 0]).turn(i % 2 ? 'rLeg' : 'lLeg', t, 0.19, [0, -0.2, 0]);
+      }
+      return;
+    }
+    const front = frontAt(victim.template, aim.neck);
+    for (const [h, x] of [['r', -1], ['l', 1]] as const) {
+      if (on === 'p' && h === 'l') continue;
+      v.bring(h, at + 0.12, 0.26, palm([x * 0.075, aim.neck - 0.05, front + 0.17], [-x * 0.1, 0.75, 0.6], [-x, 0.1, 0.1]), out(2));
+      v.fingers[h].go(at + 0.12, 0.2, [0.3]).go(at + 0.34, 0.12, [1.6]);
+    }
+    // It struggles, and less and less.
+    for (let t = at + 0.75, i = 1; t < until - 0.35; t += 0.3, i++) v.waist.go(t, 0.27, [(i % 2 ? 0.24 : -0.24) / i ** 0.4, 0.1, (i % 2 ? -0.09 : 0.09) / i ** 0.4]);
+  }
+
+  /** The blow that ends it: `weapon` is what lands (none, if it is the floor that breaks it). */
+  kill(at: number, weapon: Weapon | null, how: () => void, o: { grand?: boolean; collapse?: Vec | null } = {}): void {
     const { scene, stage, victim, v } = this;
     scene.tl.marks.hit = at;
     scene.at(at, () => {
+      if (weapon) this.touch(weapon);
       stage.cast.detach(victim);
       how();
       if (o.collapse !== null) stage.fx.collapse(victim.root.position, victim.height, this.world(o.collapse ?? [0, 0, 1]), victim.side);

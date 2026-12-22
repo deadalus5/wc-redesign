@@ -29,7 +29,10 @@ export const HEAD: Record<PieceType, string> = { p: 'head', r: 'crown', n: 'head
 export const UPPER: Record<PieceType, string> = { p: 'torso', r: 'eyes', n: 'neck', b: 'torso', q: 'torso', k: 'torso' };
 /** What a blow to its left side knocks off it (seen by whoever faces it: on their right). */
 export const LEFT_LIMB: Record<PieceType, string[]> = { p: ['lUpper', 'shield'], r: [], n: ['lLeg'], b: ['lUpper'], q: ['lUpper'], k: ['lUpper'] };
-export const RIGHT_LIMB: Record<PieceType, string[]> = { p: ['rUpper', 'mace'], r: [], n: ['rLeg'], b: ['rUpper', 'staff'], q: ['rUpper'], k: ['rUpper'] };
+/** What each design holds in its hands. */
+export const HELD: Record<PieceType, string[]> = { p: ['mace'], r: [], n: [], b: ['staff'], q: [], k: ['sword'] };
+/** What the first hard blow costs it: a weapon, a shield and the arm behind it, a forearm, a foreleg. A tower has nothing to lose. */
+export const LOST: Record<PieceType, string[]> = { p: ['lUpper', 'shield'], r: [], n: ['lLeg'], b: ['staff'], q: ['lFore'], k: ['sword'] };
 
 /** Limbs and things carried: in the way of a blow, but not what it is aimed at. */
 const LOOSE = /^[lr](Upper|Fore|Hand|Near|Far|Thumb|Leg|Hoof)$|^(mace|shield|staff|sword|ram)$/;

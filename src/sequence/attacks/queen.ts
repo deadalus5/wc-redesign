@@ -60,6 +60,7 @@ export function throat(f: Fight): number {
   f.blow(h, { with: ['rGrip', 'rHand'], dir: [0.1, 0, 1], strength: 0.4, crack: 0.34, body: true });
   f.stagger(h, { push: 0, lean: 0.1, twist: 0.1, bow: 0.16 });
   f.strain(h + 0.42, y - 0.05, 'torso', 0.5, 0.55);
+  f.choke(h, h + 1.97);
 
   // Up it goes.
   const up = h + 0.55;
@@ -73,7 +74,7 @@ export function throat(f: Fight): number {
   scene.at(up + 0.1, () => stage.fx.stir(victim.root.position, victim.height * 0.5, victim.radius * 1.4, victim.side, 0.9));
   f.strain(up + 0.62, aim.chest, 'torso', 0.7, 0.7, 0.5);
   f.strain(up + 1.02, aim.waist, 'root', 0.8, 0.85, -0.6);
-  v.bend(up, 0.6, [0, 0.14, 0]).nod(up, 0.5, [0.1, -0.24, 0.12]);
+  v.nod(up, 0.5, [0.1, -0.24, 0.12]);
   const h2 = up + 1.42;
   // It hangs from her hand: wherever the hand goes, the throat goes too.
   const hung = new THREE.Vector3(0, y, thick + 0.02);
@@ -97,8 +98,8 @@ export function throat(f: Fight): number {
   });
 
   // Down, all of it, base first; and her hand after it to the floor.
-  f.shoot(up + 0.12, 'hero', { top: Math.max(2.75, victim.height + rise + 0.05) });
-  f.shoot(h2 - 0.5, 'kill', { top: Math.max(2.6, victim.height + rise + 0.05), from: -14 });
+  f.shoot(up + 0.12, 'hero', { top: Math.max(2.75, victim.height + rise + 0.2) });
+  f.shoot(h2 - 0.5, 'kill', { top: Math.max(2.6, victim.height + rise + 0.3), from: -14 });
   a.bring('r', h2 - 0.3, 0.16, palm([-0.04, Math.min(2.08, top + 0.07), Math.min(reach, 0.5)], [0.3, 0.32, 1], [1, 0, -0.3]), soft);
   a.bring('r', h2 - 0.14, 0.14, seize, into(1.9));
   a.waist.go(h2 - 0.14, 0.14, [0.34, 0.2 + low * 0.55, 0], into(1.9));
@@ -109,6 +110,7 @@ export function throat(f: Fight): number {
   a.bring('l', h2 - 0.14, 0.4, palm([0.52, 1.2, -0.12], [0.6, -0.4, -0.5], [0, 0.4, 0.9]), out(2));
   f.kill(
     h2,
+    null,
     () => {
       const p = f.middle(0.04);
       stage.fx.impact(f.middle(0.12), new THREE.Vector3(0, -1, 0), 1, victim.side);
@@ -163,6 +165,7 @@ export function crush(f: Fight): number {
   // Round it goes, all but over.
   const still = f.stagger(h1, { push: 0.1, lean: 0.2, side: 1.2, twist: 0.35, bow: 0, tilt: -0.24 });
   v.spin.go(h1, 0.62, [v.spin.last[0] + 1.5], out(2.6));
+  f.disarm(h1 + 0.03, [-2.2, 1.5, 1.1]);
   f.strain(h1 + 0.46, aim.chest, 'torso', 0.6, 0.6);
 
   // Both fists up, and a pause that is worse than the blow.
@@ -177,15 +180,18 @@ export function crush(f: Fight): number {
   const h2 = w2 + 0.92 + 0.34 + 0.14;
   f.shoot(w2 + 0.1, 'hero', { top: 2.75 });
   f.shoot(h2 - 0.42, 'kill', { top: Math.max(2.55, victim.height + 0.25), from: -20 });
-  both(a, h2 - 0.14, 0.14, [[-0.05, crown + 0.06, 0.62], [0, 0.35, 1], [1, -0.1, 0]], into(1.9));
+  // (A horse carries its head well back.)
+  const far = f.on === 'n' ? 0.75 : 0.62;
+  both(a, h2 - 0.14, 0.14, [[-0.05, crown + 0.06, far], [0, 0.35, 1], [1, -0.1, 0]], into(1.9));
   a.waist.go(h2 - 0.14, 0.14, [0, 0.12, 0], into(1.9));
-  a.lean.go(h2 - 0.14, 0.14, [0, 0.09], into(1.9));
+  a.lean.go(h2 - 0.14, 0.14, [0, 0.09 + (far - 0.62) * 0.5], into(1.9));
   a.neck.go(h2 - 0.14, 0.2, [0, -0.1, 0]);
   both(a, h2, 0.2, [[-0.05, 1.02, 0.7], [0, -0.45, 1], [1, -0.2, 0]], out(1.4));
   a.waist.go(h2, 0.22, [0, 0.72, 0], out(1.5));
   a.neck.go(h2 + 0.06, 0.2, [0, -0.36, 0]);
   f.kill(
     h2,
+    () => f.attacker.point('rGrip', 'rHand').add(f.attacker.point('lGrip', 'lHand')).multiplyScalar(0.5),
     () => {
       const p = f.middle(crown);
       stage.fx.impact(p, new THREE.Vector3(0, -1, 0), 1, victim.side);

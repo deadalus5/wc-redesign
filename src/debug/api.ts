@@ -78,6 +78,7 @@ export function installDebugApi(d: DebugDeps): void {
     const problems: string[] = [];
     if (!cast.matches(game.board() as Parameters<Cast['matches']>[0])) problems.push(`${where}: pieces disagree with the position`);
     const stray = cast.living().filter((a) => {
+      if (a.jolted) return false;
       const c = squareCentre(a.square);
       return Math.hypot(a.root.position.x - c.x, a.root.position.z - c.z) > 0.01 || Math.abs(a.root.position.y) > 0.01;
     });
@@ -192,6 +193,57 @@ export function installDebugApi(d: DebugDeps): void {
     click: (square: string | null) => controller.click(square),
     /** True if every piece is where chess.js says it should be. */
     consistent: () => cast.matches(game.board() as Parameters<Cast['matches']>[0]),
+
+    /**
+     * Play captures out without drawing them, and report what their blows touched. Every attack
+     * the attacker has for that victim is tried. `gap` is in metres, from the weapon to the
+     * stone it was meant to hit.
+     */
+    async rehearse(cases: { fen: string; uci: string }[]): Promise<Record<string, unknown>[]> {
+      const rows: Record<string, unknown>[] = [];
+      const { variant } = captureTuning;
+      const { slowMotionEnabled } = d.director;
+      const repeat = stress.repeat;
+      const running = loop.isRunning;
+      const problems: string[] = [];
+      const { error, warn } = console;
+      console.error = (...a) => void problems.push(a.map(String).join(' '));
+      console.warn = (...a) => void problems.push(a.map(String).join(' '));
+      loop.stop();
+      opponent.setMode('pass');
+      stress.repeat = 0;
+      d.director.slowMotionEnabled = false;
+      try {
+        for (const { fen, uci } of cases) {
+          for (let v = 0, n = 1; v < n; v++) {
+            captureTuning.variant = v;
+            problems.length = 0;
+            controller.start(fen);
+            await sleep(0);
+            let done = false;
+            const end = (): void => void (done = true);
+            controller.move(uci.slice(0, 2), uci.slice(2, 4), (uci[4] as PieceSymbol | undefined) || undefined).then(end, end);
+            n = lastCapture.choices.length;
+            const seconds = d.director.remaining;
+            for (let i = 0; !done && i < 60 * 30; i++) {
+              api.step(1 / 60);
+              await null;
+            }
+            if (!done) problems.push('never ended');
+            rows.push({ uci, fen, attack: lastCapture.attack, seconds: +seconds.toFixed(2), contacts: lastCapture.contacts.map((c) => ({ ...c })), problems: [...problems, ...boardProblems(uci)] });
+          }
+        }
+      } finally {
+        console.error = error;
+        console.warn = warn;
+        captureTuning.variant = variant;
+        d.director.slowMotionEnabled = slowMotionEnabled;
+        stress.repeat = repeat;
+        controller.start();
+        if (running) loop.start();
+      }
+      return rows;
+    },
 
     // ---------------------------------------------------------------- stepping
     /**

@@ -105,7 +105,6 @@ export function crook(f: Fight): number {
     stage.shatter.drop(victim, { motion: (q, o) => f.world([0.15, 0, -q.y * 0.8], o), spin: f.world([-0.9, 0.4, 0]), tough: 2.6 });
   });
   scene.dismiss(v, h2 + 0.02);
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: waist });
 
   // Up, both hands, and the spike comes down.
   const w3 = h2 + 0.5;
@@ -176,6 +175,7 @@ export function whirl(f: Fight): number {
   a.lean.go(h1 - 0.12, 0.12, [0, 0.07], into(1.8)).go(h1 + 0.1, 0.3, [0, 0]);
   f.blow(h1, { with: ['staffFoot', 'staff'], dir: [0, 0, 1], strength: 0.6, metal: 'staff', crack: 0.7, body: true });
   f.stagger(h1, { push: 0.1, lean: 0.17, bow: -0.2 });
+  f.disarm(h1 + 0.03, [0.9, 1.1, 1.5]);
   f.strain(h1 + 0.4, aim.neck, 'torso', 0.5, 0.55);
 
   // Staff up, close, and round he goes, slowly and then not.
@@ -205,6 +205,7 @@ export function whirl(f: Fight): number {
   a.spin.go(h2, 0.3, [from + Math.PI * 2 + 0.35], out(2)).go(h2 + 0.6, 0.5, [from + Math.PI * 2]);
   f.kill(
     h2,
+    ['staffHead', 'staff'],
     () => {
       const p = f.attacker.point('staffHead', 'staff');
       p.lerp(f.middle(y2), 0.5);
@@ -213,7 +214,6 @@ export function whirl(f: Fight): number {
     },
     { collapse: [0.8, 0, 0.2] },
   );
-  f.contacts.push({ time: +h2.toFixed(2), gap: 0, height: y2 });
   scene.at(h2, () => scene.shake(f.middle(0), 0.6));
   rock(a, h2 + 0.2, 0.05, Math.PI / 2, { knocks: 2 });
 

@@ -71,9 +71,9 @@ export const IVORY: StoneLook = {
   trimRoughness: 0.33,
   trimEnv: 3.0,
   stoneEnv: 1.0,
-  iron: new THREE.Color(0.2, 0.195, 0.19),
+  iron: new THREE.Color(0.5, 0.48, 0.45),
   ember: new THREE.Color(1.0, 0.5, 0.14),
-  dust: new THREE.Color(0.7, 0.65, 0.57),
+  dust: new THREE.Color(0.74, 0.66, 0.6),
   scale: 1.0,
 };
 
@@ -101,9 +101,9 @@ export const OBSIDIAN: StoneLook = {
   trimRoughness: 0.3,
   trimEnv: 3.0,
   stoneEnv: 2.2,
-  iron: new THREE.Color(0.16, 0.165, 0.175),
+  iron: new THREE.Color(0.34, 0.35, 0.375),
   ember: new THREE.Color(1.0, 0.2, 0.05),
-  dust: new THREE.Color(0.24, 0.24, 0.255),
+  dust: new THREE.Color(0.275, 0.25, 0.268),
   scale: 1.0,
 };
 
@@ -287,7 +287,7 @@ stoneColor = mix( stoneColor, stoneTrimColor, stoneTrim );
 stoneRough = mix( stoneRough, stoneTrimRough, stoneTrim );
 vec3 stoneIronColor = uIron * ( 0.7 + 0.5 * stoneFine.g ) * mix( 1.0, 0.4, stoneHollow ) + vec3( 0.16, 0.15, 0.14 ) * stoneEdge;
 stoneColor = mix( stoneColor, stoneIronColor, stoneIron );
-stoneRough = mix( stoneRough, clamp( 0.46 + 0.3 * ( stoneFine.r - 0.5 ) + 0.2 * stoneHollow - 0.12 * stoneEdge, 0.2, 1.0 ), stoneIron );
+stoneRough = mix( stoneRough, clamp( 0.38 + 0.3 * ( stoneFine.r - 0.5 ) + 0.3 * stoneHollow - 0.12 * stoneEdge, 0.18, 1.0 ), stoneIron );
 stoneIsMetal = max( stoneTrim, stoneIron );
 
 // Freshly broken faces: raw stone, paler than the old skin.
