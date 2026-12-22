@@ -40,7 +40,7 @@ const SOUNDS: Record<string, [number, (s: Synth, t: number) => void]> = {
   'knock light': [0.8, (s, t) => s.knock(t, 0.3, 0.6)],
   'knock heavy': [0.9, (s, t) => s.knock(t, 1, 1)],
   slam: [2, (s, t) => s.slam(t, 1)],
-  'grind (heavy, fast)': [2, (s, t) => s.grind().gain.gain.setValueAtTime(0.7, t)],
+  'grind (heavy, fast)': [2, (s, t) => s.grind().gain.gain.setValueAtTime(0.46, t)],
   groan: [1.8, (s, t) => s.groan(t, 1)],
   whoosh: [0.9, (s, t) => s.whoosh(t, 1)],
   crack: [1.2, (s, t) => s.crack(t, 1)],

@@ -7,9 +7,8 @@
 # What it makes, and why those sizes:
 #   - the board's two marbles at 1024 (the board is what the eye is on, in every shot);
 #   - the hall's three stone sets at 512 (seen at a distance, in fog, or out of focus);
-#   - the five statue normal maps at 1024, as JPEG (the shader reads only their xyz, and the
-#     files' alpha is constant);
-#   - the environment at 1k (it lights at 0.2 strength; the cube made from it is a quarter the size).
+#   - the environment at 1k (it lights faintly; the cube made from it is a quarter the size).
+# The pieces' own half-size textures are written by scripts/build-pieces.sh.
 # Normal maps and the packed AO/roughness/metal maps keep full chroma (4:4:4): their channels are
 # data, not colour. The full set stays as it is for the desktop.
 #
@@ -39,11 +38,6 @@ for id in medieval_blocks_05 monastery_stone_floor; do
   shrink "$SRC/textures/$id/arm.jpg" "$OUT/textures/$id/arm.jpg" 512 area yuvj444p 3
   shrink "$SRC/textures/$id/nor_gl.jpg" "$OUT/textures/$id/nor_gl.jpg" 512 area yuvj444p 2
 done
-
-for name in T_Superhero_Male_Normal T_Superhero_Female_Normal T_Hair_1_Normal T_Hair_2_Normal; do
-  shrink "$SRC/models/superhero/$name.png" "$OUT/models/superhero/$name.jpg" 1024 area yuvj444p 2
-done
-shrink "$SRC/models/chess_set/textures/chess_set_pieces_white_nor_gl_2k.jpg" "$OUT/models/chess_set/textures/chess_set_pieces_white_nor_gl_1k.jpg" 1024 area yuvj444p 2
 
 mkdir -p "$OUT/hdr"
 ffmpeg -y -loglevel error -i "$SRC/hdr/sepulchral_chapel_basement_2k.hdr" -vf "scale=1024:512:flags=area" "$OUT/hdr/sepulchral_chapel_basement_1k.hdr"

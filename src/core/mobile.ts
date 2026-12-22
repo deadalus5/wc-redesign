@@ -141,24 +141,6 @@ export function loadEnvironment(url: string): Promise<THREE.DataTexture> {
   return withRetries(() => new HDRLoader().loadAsync(url));
 }
 
-/**
- * Let the page draw between two long pieces of loading work: `show` updates the loading
- * screen, and the promise resolves once the browser has had a frame to paint it in (or, in a
- * background tab that is given no frames, after a moment).
- */
-export function pauseForLoading(show: () => void): Promise<void> {
-  show();
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, 120);
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        clearTimeout(timer);
-        resolve();
-      }, 0),
-    );
-  });
-}
-
 /** How many pixels main.ts draws (it reads these whenever it sizes the picture). */
 export interface Sizing {
   pixelRatio(): number;

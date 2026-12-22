@@ -55,10 +55,6 @@ export function readDeviceEnv(): DeviceEnv {
 export interface RenderSettings {
   /** Load the smaller textures and environment in `assets/lite`. */
   lite: boolean;
-  /** Side of each layer of the statues' normal-map array, in pixels. */
-  normalSize: number;
-  /** Let go of the normal array's CPU copy once it is on the GPU. */
-  releaseNormals: boolean;
   shadowMapSize: number;
   /** Blur of the shadow's edge, in texels of the shadow map. */
   shadowRadius: number;
@@ -73,8 +69,6 @@ export interface RenderSettings {
 
 export const DESKTOP_RENDER: RenderSettings = {
   lite: false,
-  normalSize: 2048,
-  releaseNormals: false,
   shadowMapSize: 4096,
   shadowRadius: 2.5,
   anisotropy: 16,
@@ -85,8 +79,6 @@ export const DESKTOP_RENDER: RenderSettings = {
 
 export const TOUCH_RENDER: RenderSettings = {
   lite: true,
-  normalSize: 1024,
-  releaseNormals: true,
   shadowMapSize: 2048,
   // Half the texels across the same ground: half the radius keeps the edge as soft.
   shadowRadius: 1.25,

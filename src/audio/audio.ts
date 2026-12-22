@@ -98,7 +98,7 @@ export class GameAudio {
     const now = s.ctx.currentTime;
     const p = this.place(position);
     const { gain, pan, source, tone } = this.drag;
-    const level = (0.12 + 0.88 * speed) * (0.34 + 0.36 * heft) * p.level;
+    const level = (0.12 + 0.88 * speed) * (0.22 + 0.24 * heft) * p.level;
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(level, now, 0.035);
     gain.gain.setTargetAtTime(0, now + 0.09, 0.05);

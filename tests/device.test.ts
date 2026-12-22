@@ -63,7 +63,7 @@ describe('profileFor', () => {
     const p = profileFor('desktop');
     expect(p.touch).toBe(false);
     expect(p.render).toBe(DESKTOP_RENDER);
-    expect(p.render).toEqual({ lite: false, normalSize: 2048, releaseNormals: false, shadowMapSize: 4096, shadowRadius: 2.5, anisotropy: 16, cookieSize: 1024, antialias: 'smaa', bloomLuminanceScale: 1 });
+    expect(p.render).toEqual({ lite: false, shadowMapSize: 4096, shadowRadius: 2.5, anisotropy: 16, cookieSize: 1024, antialias: 'smaa', bloomLuminanceScale: 1 });
   });
 
   it('gives phones and tablets the lighter build', () => {

@@ -1,85 +1,76 @@
-# Stonewake
+# WC Redesign
 
-A cinematic chess game for two players at one screen or online, or one player against the computer. The pieces are living stone statues: they
-walk, leap and glide to their squares, and when one takes another it closes in, strikes, and the
-loser shatters.
+Wizards Chess, with every piece carved anew. The board, the hall and the rules are those of the
+[first version](https://github.com/deadalus5/wizards-chess); the pieces, the way they move and
+the way they destroy each other are new from the ground up.
 
-**Play it:** https://deadalus5.github.io/wizards-chess/ (a browser with WebGL 2. On a desktop it
-is checked in Chromium. On a phone or tablet the page notices and switches itself to a touch
-profile, with nothing to press: checked in emulation and in Safari's engine; on the one real
-phone tried so far it plays well but at only 16 to 19 frames a second, see `DEVNOTES.md`)
+**Play it:** https://deadalus5.github.io/wc-redesign/
 
-## Run
+![The two armies at the start of a game](docs/armies.jpg)
 
-```
-npm install
-npm run assets   # first time only: downloads the CC0 models, animations and textures (about 150 MB)
-npm run dev      # then open http://localhost:5173
-```
-
-`npm run build` makes a production build in `dist/`; `npm test` runs the tests.
-
-Online play needs the relay in `server/` (a Cloudflare Worker): `npm --prefix server install`
-once, then `npm run relay` runs it locally on port 8787 alongside `npm run dev`. To put it
-online: `npx wrangler login` once (in `server/`), `npm run relay:deploy`, then set `DEPLOYED` in
-`src/net/config.ts` to the URL it prints. Until then the ONLINE choice is hidden in builds.
-
-Every push to `main` is tested, built and deployed to GitHub Pages by
-`.github/workflows/deploy.yml`. The CC0 assets in `public/assets` are committed, so CI does not
-download them.
-
-## Play
-
-- Click a statue, then one of the glowing squares. Drag to orbit, scroll to zoom.
-- Hold **Space** to hurry a move along.
-- **Opponent**, top left: pass-and-play (two people, one screen), vs computer (choose Ivory or
-  Obsidian and a level: easy, medium, hard, max; the camera stays on your side and undo takes
-  back the computer's reply with your move), or auto-play (the computer plays both sides; pause
-  and resume). Remembered between visits. The computer is Stockfish (GPL v3), running in a
-  background worker; see `CREDITS.md`.
-- **Online** (in the same panel): play someone on another computer, with no accounts. Pick a
-  colour (or random) and create the game: you get two links, one to send and your own. Whoever
-  opens the link you send plays the other colour; your own link always plays your side, on any
-  device, so bookmark it. The game is kept on a small relay, so it can be played over days: open
-  your link any time to carry on, and if your opponent moved while you were away, their move
-  plays out when you arrive. Each camera stays behind its own army; you can only move on your
-  turn; there is no undo (RESIGN instead, then REMATCH, which swaps the colours and keeps the
-  links). When your opponent moves while the tab is in the background its title says
-  "● Your move". MY GAMES lists the online games this browser has opened.
-- **Options**, under the opponent panel (click to open): sound, cinematic captures (off keeps
-  your own camera and skips the slow motion), follow the side to move, flip the view.
-- Bottom right: undo, new game.
-
-On a phone or tablet, held either way up:
-
-- Tap a statue, then one of the glowing squares. Drag with one finger to turn the board; pinch
-  to zoom, and slide two fingers to move about it (pinching back out returns to the whole
-  board).
-- **HURRY** appears while a move is playing: it does what Space does.
-- The button with three lines opens the menu: new game, opponent, options and the moves. On the
-  board itself there is only whose turn it is, the fallen pieces, UNDO and HURRY.
-- A game against the computer or passed between two players is kept if the page is reloaded or
-  thrown away by the phone; online games come back from their links as always. An invite link
-  can be sent with the phone's share sheet.
-- The picture is sized to the device: the game measures it while loading and picks a level
-  meant to hold an even 60 frames a second, or an even 30. (It does not yet manage that on
-  every phone: the statues themselves are as detailed as on a desktop.)
+The idea: a chess piece that comes to life should still be a chess piece. So these are not
+people with chess tops on their heads. Each one is a monolithic stone statue on a turned chess
+base, with the outline a chess player knows, and it stays that way when it wakes: no legs, no
+walking, only great weights that rock, grind, slide and fall.
 
 ## The pieces
 
-Each statue wears the top of its chess piece on its head, large enough to tell the pieces apart
-from the player's seat. The metal is gold for Ivory and pale steel for Obsidian.
+![Pawn, rook, knight, bishop, queen and king](docs/lineup.jpg)
 
-| Piece | Look | Weapon and movement |
-|---|---|---|
-| Pawn | Helmet with the pawn's ball on top, cuirass and greaves | Spear; walks |
-| Knight | A metal horse's head in place of a human one, on a body in wrapped clothes: crossed jacket, sash, loose trousers, bound forearms and shins | Sword; leaps, and strikes as it lands |
-| Bishop | Tall mitre, belted robe to the shins, a cross raised on the back | Staff; glides |
-| Rook | Turret on the head and full plate: breastplate, collar, pauldrons, gauntlets, boots | War hammer; walks |
-| Queen | Coronet, cuirass, and a round shield on her back whose ring and one stroke make a Q | Two swords; walks |
-| King | Crown and cross, the heaviest pauldrons | Great sword carried on his back and drawn to strike; walks |
+| Piece | What it is | How it moves | How it kills |
+|---|---|---|---|
+| Pawn | A ball-headed helm on a broad collar, with shield and mace | Rocked along from edge to edge of its base, as anyone moves a heavy statue | Shoulders it off balance with the shield and brings the mace down; or hits it low, and as it tips forward, up into its face |
+| Rook | A tower with battlements, and a portcullis with a ram behind it | Breaks loose of the floor in jerks, runs, and stops dead | The gate goes up and the ram comes out, once to stop it, once to go through it; or it rears its whole height back and falls on it |
+| Knight | A horse's head and breast rising from the base, forelegs free | One leap, over whatever stands in between | Rears and beats it to pieces with its feet; or leaves the board altogether and comes down on top of it |
+| Bishop | A tall cleft mitre over a robe of stone, with an iron crook | Turns down its diagonal and glides | Hooks it round the neck, hauls until it breaks in two and puts the spike through what lies there; or turns full circle and lets the crook come round |
+| Queen | A points-and-pearls crown over a flared gown | Sweeps away at speed and is still at once | Takes it by the throat, lifts it off the board and drives it down into the floor; or spins it round with the back of her hand and breaks it with both fists |
+| King | The tallest, under the cross, both hands on his sword | One heavy heave after another | Hacks an arm off, then cleaves it from the crown down; or takes its head off and pushes over what is left |
 
-Rules are chess.js; rendering is three.js; debris physics is Rapier. All models, animations and
-textures are CC0 (see `CREDITS.md`). Every sound is synthesised in the browser.
+The fights run six to nine seconds. Stone chips where a blow lands, cracks run from the place,
+weapons and arms are torn off, and what is left goes to pieces as real rigid bodies. A pawn that
+crosses the board cracks open and something greater rises through the floor. A mated king lets
+go of his sword, cracks from the floor up, and goes over like any other king.
 
-Notes for anyone working on the code are in `DEVNOTES.md`.
+## Play
+
+- Click a piece, then one of the glowing squares. Drag to orbit, scroll to zoom.
+- Hold **Space** to hurry a move along.
+- **Opponent**, top left: two people at one screen, against the computer (Stockfish, four
+  levels), the computer against itself, or **online** against someone on another computer: no
+  accounts, just two links, one to send and one to keep.
+- **Options**, below it: sound, cinematic captures (off keeps your own camera and skips the slow
+  motion), follow the side to move, flip the view.
+- On a phone or tablet the page switches itself to touch: tap a piece, tap a square; drag to
+  turn, pinch to zoom; HURRY does what Space does.
+
+It needs a browser with WebGL 2. It has been checked in Chromium, on a desktop and emulating
+phones and tablets.
+
+## Run it
+
+```
+npm install
+npm run dev      # then open http://localhost:5180
+npm test         # rules, rigs, and every fight played out headlessly with real physics
+npm run build    # production build in dist/
+```
+
+Every push to `main` is tested, built and published to GitHub Pages by
+`.github/workflows/deploy.yml`. Online play uses the relay of the first version (`server/`).
+
+## How the pieces are made
+
+There are no downloaded models or motion-capture clips. Each piece is written as a mathematical
+solid (a signed distance field) in C++ under `sculpt/`: faces, fingers, folds of cloth, locks of
+hair, gadroons and gilding are all formulas. `npm run pieces` turns that into meshes at three
+levels of detail, unwraps them, bakes the fine carving and the shade in the hollows into
+textures, breaks each piece into 90 to 190 closed lumps of stone for the physics, and packs the
+result into about 1.4 MB of geometry a piece.
+
+In the game every part is a rigid stone. A performance says where a weapon or a hand goes; arms
+follow by inverse kinematics and the body leans after them. Dust, grinding, knocks and the
+shudder of the pieces standing near are not scripted: they come out of the motion itself.
+
+Rules are chess.js, rendering is three.js, rubble is Rapier, and every sound is synthesised in
+the browser. Credits and licences are in `CREDITS.md`; notes for working on the code are in
+`DEVNOTES.md`.

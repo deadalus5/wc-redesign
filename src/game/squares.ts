@@ -41,7 +41,6 @@ export function yawTowards(from: THREE.Vector3, to: THREE.Vector3): number {
   return Math.atan2(to.x - from.x, to.z - from.z);
 }
 
-export const opposite = (side: Side): Side => (side === 'w' ? 'b' : 'w');
 
 /**
  * Heading a piece rests with on a square. A knight stands turned towards the middle of the

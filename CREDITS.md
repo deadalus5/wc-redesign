@@ -1,21 +1,30 @@
 # Credits
 
-All third-party assets in `public/assets` are released under CC0 1.0 (public domain dedication).
-No attribution is required; the creators are credited here with thanks.
+The six pieces, their textures, their movements and every sound are original work made for this
+game; the code that makes them is in `sculpt/`, `src/anim`, `src/sequence` and `src/audio`.
+
+## Textures and light (CC0)
+
+The board and the hall use assets released under CC0 1.0 (public domain dedication). No
+attribution is required; the creators are credited here with thanks.
 
 | Asset | Creator | Source |
 |---|---|---|
-| Human animation library, reference rig | Mesh2Motion contributors (many clips retargeted from Quaternius) | https://github.com/Mesh2Motion/mesh2motion-app (commit 5d6918ef67) |
-| Fantasy weapon props | Kay Lousberg (KayKit), via Mesh2Motion | https://kaylousberg.com |
-| Universal Base Characters (bodies, hair) | Quaternius | https://quaternius.com/packs/universalbasecharacters.html |
-| Chess Set model | Riley Queen / Poly Haven | https://polyhaven.com/a/chess_set |
-| HDRIs and PBR textures | Poly Haven | https://polyhaven.com |
-| Marble textures | ambientCG | https://ambientcg.com |
-| Sound effects | Kenney; OpenGameArt contributors | https://kenney.nl, https://opengameart.org |
+| `Marble006`, `Marble009`, `Marble014` (board and frame) | ambientCG | https://ambientcg.com |
+| `medieval_blocks_05`, `monastery_stone_floor` (hall) | Poly Haven | https://polyhaven.com |
+| `sepulchral_chapel_basement` (environment light) | Poly Haven | https://polyhaven.com |
 
-Quaternius and Kay Lousberg offer their packs free of charge and accept support on their own sites.
+## Libraries
 
-## Chess engine (not CC0)
+In the game: three.js (MIT), postprocessing (Zlib), n8ao (ISC), Rapier (Apache 2.0), chess.js
+(BSD 2-Clause), and the typeface Cinzel (SIL Open Font License 1.1).
+
+In the sculpting tool, vendored under `sculpt/third_party` with their licences: xatlas by
+Jonathan Young (MIT), meshoptimizer by Arseny Kapoulkine (MIT), stb_image_write by Sean Barrett
+(public domain or MIT). Its packing script uses numpy, Pillow and manifold3d, which are not
+included here.
+
+## Chess engine (GPL)
 
 The computer opponent is **Stockfish.js 19.0.1**, the "lite single-threaded" build, vendored
 unmodified in `public/engine/` (`stockfish-19-lite-single.js` and `.wasm`). It is licensed under

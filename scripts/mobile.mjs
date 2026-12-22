@@ -759,16 +759,18 @@ async function checkWebKit(browser, descriptor, name, outDir) {
 async function captureSheet(page, session, out, name, landscape, fen, uci, variant = 0) {
   await emulate(session, name, landscape);
   await open(page, '?dev');
+  // When its blows land, from a run of it that is not drawn.
   const timing = await page.evaluate(
     async ([f, u, v]) => {
-      const sw = window.__sw;
-      sw.captureTuning.variant = v;
-      const [row] = await sw.timing([{ fen: f, uci: u }]);
-      return row;
+      const rows = await window.__sw.rehearse([{ fen: f, uci: u }]);
+      window.__sw.captureTuning.variant = v;
+      return rows[v % rows.length];
     },
     [fen, uci, variant],
   );
-  const times = [timing.cutIn + 0.5, timing.marks.top ?? timing.blow - 0.4, timing.blow + 0.04, timing.blow + 0.35, timing.blow + 1.0].map((t) => +t.toFixed(2));
+  const hits = timing.contacts.map((c) => c.time);
+  const last = hits[hits.length - 1];
+  const times = [1.2, hits[0] + 0.03, last - 0.35, last + 0.04, last + 1.2].sort((x, y) => x - y).map((t) => +t.toFixed(2));
   await page.evaluate(`(() => { ${FREEZE} sw.free(); sw.load(${JSON.stringify(fen)}); window.__t = 100; for (let i = 0; i < 12; i++) window.__still(1 / 60, (window.__t += 1 / 60)); sw.begin(${JSON.stringify(uci)}); })()`);
   const files = [];
   let at = 0;
@@ -784,7 +786,7 @@ async function captureSheet(page, session, out, name, landscape, fen, uci, varia
   const attack = await page.evaluate(() => window.__sw.lastCapture?.attack);
   await page.evaluate(`(() => { for (let i = 0; i < 1500 && window.__sw.busy(); i++) window.__still(1 / 60, (window.__t += 1 / 60)); window.__sw.captureTuning.variant = null; ${THAW} window.__sw.load(); })()`);
   sheet(out, files.length, files);
-  console.log(`${out}  (${attack}; stills at ${times.join(', ')} s of ${timing.total})`);
+  console.log(`${out}  (${attack}; stills at ${times.join(', ')} s of ${timing.seconds})`);
 }
 
 export async function runChecks(page, session, names) {

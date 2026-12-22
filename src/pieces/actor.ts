@@ -10,8 +10,6 @@ import { Rig } from './rig';
 /** How heavy a piece is, 0..1: how hard it lands and how low it sounds. */
 const HEFT: Record<PieceType, number> = { p: 0.3, n: 0.7, b: 0.55, r: 0.95, q: 0.75, k: 1 };
 
-export type Detail = 'auto' | 'full' | 'mid' | 'far';
-
 /**
  * The picture a level of detail is chosen for: how many pixels tall it is, and which camera
  * is the player's (any other camera is the mirror, which can do with less).

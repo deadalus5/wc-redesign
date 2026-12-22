@@ -1,24 +1,17 @@
 export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
-export const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-export const invLerp = (a: number, b: number, x: number): number => (x - a) / (b - a);
-export const remap = (x: number, a: number, b: number, c: number, d: number): number =>
-  c + (d - c) * clamp01((x - a) / (b - a));
 
 export const smoothstep = (a: number, b: number, x: number): number => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);
-};
-export const smootherstep = (a: number, b: number, x: number): number => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * t * (t * (t * 6 - 15) + 10);
 };
 
 /** Frame-rate independent exponential approach: returns the new value of `current`. */
 export const damp = (current: number, target: number, lambda: number, dt: number): number =>
   lerp(current, target, 1 - Math.exp(-lambda * dt));
 
-export const TAU = Math.PI * 2;
+const TAU = Math.PI * 2;
 
 /** Shortest signed angular difference b - a, in (-PI, PI]. */
 export const angleDelta = (a: number, b: number): number => {
@@ -70,13 +63,4 @@ export class Rng {
   sign(): number {
     return this.next() < 0.5 ? -1 : 1;
   }
-}
-
-export function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
 }
