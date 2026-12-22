@@ -155,15 +155,16 @@ const float HS = 0.350f;
 S coronet(V3 p) {
   V3 c = p - V3(0, 0, 0.000f);
   float a = std::atan2(c.x, c.z), y = p.y;
-  float k = sat((y - 2.050f) / 0.27f);
-  float rx = 0.130f + 0.082f * std::pow(k, 1.6f), rz = 0.152f + 0.060f * std::pow(k, 1.6f);
+  // The leaves open outwards like a flower, so that from above each one stands clear of the cap.
+  float k = sat((y - 2.050f) / 0.305f);
+  float rx = 0.130f + 0.138f * std::pow(k, 1.5f), rz = 0.152f + 0.116f * std::pow(k, 1.5f);
   float l = std::sqrt(sq(c.x / rx) + sq(c.z / rz));
   float wall = (l - 1) * std::min(rx, rz);
   const float N = 9;
   float u = a / TAU * N;                   // whole numbers fall on the points
   float x = std::fabs(fract(u + 0.5f) - 0.5f) * 2;  // 0 at a point, 1 in the valley
-  float top = 2.318f - 0.118f * std::pow(x, 0.80f);
-  float th = 0.0145f;
+  float top = 2.348f - 0.140f * std::pow(x, 0.95f);
+  float th = 0.0165f;
   float d = std::max(std::fabs(wall + th) - th, 2.050f - y);
   // Bevelled outline and a pierced drop under each point.
   float edge = y - top;
@@ -174,7 +175,7 @@ S coronet(V3 p) {
   // Band.
   float band = std::max(std::fabs(wall + 0.004f) - 0.013f, std::fabs(y - 2.078f) - 0.026f);
   float w = a / TAU * 18, gx = fract(w) - 0.5f;
-  S out{d * 0.8f, m};
+  S out{d * 0.70f, m};
   out = uni(out, S{band, METAL});
   float gem = std::max(std::fabs(wall) - 0.018f, (std::sqrt(sq(gx / 0.30f) + sq((y - 2.078f) / 0.0165f)) - 1) * 0.012f);
   out = uni(out, S{gem * 0.8f, POLISH}, 0.002f);
@@ -184,8 +185,8 @@ S coronet(V3 p) {
   for (int i = -1; i <= 1; i++) {
     float an = (s + i) / N * TAU;
     float kk = 1.0f;
-    float px = 0.130f + 0.082f * kk, pz = 0.152f + 0.060f * kk;
-    out = uni(out, S{sphere(c - V3(std::sin(an) * (px - 0.012f), 2.334f, std::cos(an) * (pz - 0.012f)), 0.0205f), POLISH}, 0.002f);
+    float px = 0.130f + 0.138f * kk, pz = 0.152f + 0.116f * kk;
+    out = uni(out, S{sphere(c - V3(std::sin(an) * (px - 0.012f), 2.360f, std::cos(an) * (pz - 0.012f)), 0.0225f), POLISH}, 0.002f);
   }
   // Cap and the ball every chess queen wears.
   float cap = ellipsoid(c - V3(0, 2.135f, 0), V3(0.118f, 0.158f, 0.136f));
@@ -268,7 +269,7 @@ Piece makeQueen() {
   Part root{"root", "", {0, 0, 0}, {-0.48f, 0, -0.48f}, {0.48f, 1.40f, 0.48f}, skirt};
   Part tor{"torso", "root", WAIST, {-0.38f, 1.21f, -0.36f}, {0.38f, 2.08f, 0.22f}, torso};
   tor.tris = 1.3f;
-  Part hd{"head", "torso", NECK, {-0.24f, 1.68f, -0.25f}, {0.24f, 2.42f, 0.25f}, head};
+  Part hd{"head", "torso", NECK, {-0.31f, 1.68f, -0.31f}, {0.31f, 2.43f, 0.31f}, head};
   hd.detail = 1.8f, hd.tris = 1.8f;
   k.parts = {root, tor, hd};
   V3 lo = {SHOULDER.x - 0.13f, ELBOW.y - 0.09f, -0.13f}, hi = {ELBOW.x + 0.10f, SHOULDER.y + 0.12f, 0.12f};

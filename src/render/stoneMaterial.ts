@@ -37,6 +37,8 @@ export interface StoneLook {
   trimRoughness: number;
   /** Multiplier on environment reflections for metal (a dark hall leaves metal with little to reflect). */
   trimEnv: number;
+  /** How much of the metal's colour shows without a reflection, like gold leaf (0 bare metal .. 1 paint). */
+  trimLeaf: number;
   /** Multiplier on environment reflections for stone. */
   stoneEnv: number;
   iron: THREE.ColorRepresentation;
@@ -67,9 +69,10 @@ export const IVORY: StoneLook = {
   sssWrap: 0.28,
   sssTint: new THREE.Color(1.0, 0.78, 0.58),
   inside: new THREE.Color(0.9, 0.86, 0.78),
-  trim: new THREE.Color(0.93, 0.66, 0.32),
+  trim: new THREE.Color(0.98, 0.62, 0.2),
   trimRoughness: 0.33,
   trimEnv: 3.0,
+  trimLeaf: 0.45,
   stoneEnv: 1.0,
   iron: new THREE.Color(0.5, 0.48, 0.45),
   ember: new THREE.Color(5.0, 1.9, 0.35),
@@ -100,6 +103,7 @@ export const OBSIDIAN: StoneLook = {
   trim: new THREE.Color(0.78, 0.8, 0.84),
   trimRoughness: 0.3,
   trimEnv: 3.0,
+  trimLeaf: 0.3,
   stoneEnv: 2.2,
   iron: new THREE.Color(0.34, 0.35, 0.375),
   ember: new THREE.Color(5.0, 0.7, 0.1),
@@ -190,6 +194,8 @@ uniform vec3 uTrimSet;
 uniform vec3 uIron;
 uniform vec3 uEmber;
 uniform vec4 uEye;
+uniform float uEyeGilt;
+uniform float uTrimLeaf;
 uniform vec4 uLife;
 uniform vec4 uCracks[ ${CRACKS} ];
 uniform vec3 uSeed;
@@ -259,6 +265,7 @@ float stoneHalo = ( 1.0 - smoothstep( 0.0, uVein.x * 7.0, stoneD1 ) ) * uVein.y 
 // What the carving left where: metal, iron, polish, and the eyes (metal and iron at once).
 float stoneEye = smoothstep( 0.72, 0.95, min( stoneMask.r, stoneMask.g ) );
 float stoneTrim = smoothstep( 0.62, 0.88, stoneMask.r ) * ( 1.0 - smoothstep( 0.3, 0.6, stoneMask.g ) );
+stoneTrim = max( stoneTrim, stoneEye * uEyeGilt );
 float stoneIron = smoothstep( 0.35, 0.65, stoneMask.g ) * ( 1.0 - stoneEye );
 float stonePolish = smoothstep( 0.2, 0.45, stoneMask.r ) * ( 1.0 - stoneTrim ) * ( 1.0 - stoneIron );
 
@@ -397,7 +404,7 @@ function patch(shader: THREE.WebGLProgramParametersWithUniforms): void {
   f = replace(f, '#include <common>', `#include <common>\n${FRAGMENT_PARS}`);
   f = replace(f, '#include <map_fragment>', FRAGMENT_COLOR);
   f = replace(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( stoneRough, 0.05, 1.0 );');
-  f = replace(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = stoneIsMetal;');
+  f = replace(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = stoneIsMetal * ( 1.0 - uTrimLeaf * stoneTrim );');
   f = replace(f, '#include <normal_fragment_maps>', FRAGMENT_NORMAL);
   f = replace(f, '#include <emissivemap_fragment>', FRAGMENT_EMISSIVE);
   f = replace(f, '#include <aomap_fragment>', FRAGMENT_AO);
@@ -437,6 +444,7 @@ function lookUniforms(look: StoneLook): Record<string, THREE.IUniform> {
     uInside: { value: new THREE.Color(look.inside) },
     uTrim: { value: new THREE.Color(look.trim) },
     uTrimSet: { value: new THREE.Vector3(look.trimRoughness, look.trimEnv, look.stoneEnv) },
+    uTrimLeaf: { value: look.trimLeaf },
     uIron: { value: new THREE.Color(look.iron) },
     uEmber: { value: new THREE.Color(look.ember) },
     uScale: { value: look.scale },
@@ -447,7 +455,7 @@ function lookUniforms(look: StoneLook): Record<string, THREE.IUniform> {
  * The materials of one piece. All pieces share one compiled program; each has its own uniform
  * values (where its stones are, its seed, its cracks).
  */
-export function createStoneMaterials(shared: StoneShared, { maps, eye }: Pick<PieceTemplate, 'maps' | 'eye'>, look: StoneLook, seed = new THREE.Vector3()): StoneMaterials {
+export function createStoneMaterials(shared: StoneShared, { type, maps, eye }: Pick<PieceTemplate, 'type' | 'maps' | 'eye'>, look: StoneLook, seed = new THREE.Vector3()): StoneMaterials {
   const color = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }) as StoneMaterial;
   const uniforms: StoneUniforms = {
     ...lookUniforms(look),
@@ -461,6 +469,8 @@ export function createStoneMaterials(shared: StoneShared, { maps, eye }: Pick<Pi
     uCracks: { value: Array.from({ length: CRACKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uSeed: { value: seed.clone() },
     uEye: { value: eye },
+    // The horse's eyes are of its army's metal, like its mane.
+    uEyeGilt: { value: type === 'n' ? 1 : 0 },
   };
   color.userData.stone = uniforms;
   color.onBeforeCompile = (shader) => {

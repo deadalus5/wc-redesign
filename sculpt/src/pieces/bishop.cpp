@@ -87,14 +87,21 @@ S torso(V3 p) {
   float strip = side - 0.026f;
   float fork = std::fabs(side - 0.80f * (p.y - 1.340f)) * 0.78f - 0.017f;
   if (p.y < 1.345f) fork = 1;
-  float orph = std::min(strip, fork);
+  // Behind, the band is a plain cross instead.
+  bool behind = zdir < 0;
+  if (behind) {
+    strip = std::max(side - 0.036f, std::fabs(p.y - 1.270f) - 0.270f);
+    fork = std::max(side - 0.124f, std::fabs(p.y - 1.385f) - 0.036f);
+  }
+  float orph = std::min(strip, fork), line = behind ? 0.0115f : 0.0060f;
   if (orph < 0.004f && fade > 0.02f) {
     float base2 = shell - 0.006f;
     cloth = mix(cloth, base2, smooth(0.004f, 0.000f, orph));
     float vv = p.y / 0.052f;
     float cross = std::min(std::fabs(p.x) , std::fabs(fract(vv) - 0.5f) * 0.052f);
-    if (strip < 0 && strip < -0.006f) cloth -= 0.004f * sat((0.0055f - cross) / 0.003f);
-    if (orph > -0.0060f) { cloth -= 0.003f; mm = METAL; }
+    if (behind && orph <= -line) mm = POLISH;
+    else if (strip < -0.006f) cloth -= 0.004f * sat((0.0055f - cross) / 0.003f);
+    if (orph > -line) { cloth -= 0.003f; mm = METAL; }
   }
   if (outline > -0.020f) {
     cloth = mix(cloth, shell - 0.004f, smooth(-0.020f, -0.016f, outline));
@@ -135,7 +142,12 @@ const float HS = 0.345f;
 
 const Curve mitreR{{2.000f, 0.146f}, {2.05f, 0.153f}, {2.12f, 0.160f}, {2.20f, 0.156f}, {2.29f, 0.128f}, {2.36f, 0.084f}, {2.42f, 0.034f}, {2.44f, 0.006f}};
 
-S mitre(V3 p) {
+/** The mitre is drawn at one size and worn a little larger, so that it reads from the player's seat. */
+const float WORN = 1.13f;
+
+S mitre(V3 world) {
+  const V3 brow(0, 2.004f, -0.004f);
+  V3 p = (world - brow) / WORN + brow;
   float y = p.y, a = std::atan2(p.x, p.z);
   float r = mitreR(y);
   float ez = mix(1.10f, 0.96f, smooth(2.02f, 2.25f, y));
@@ -169,17 +181,22 @@ S mitre(V3 p) {
     float ring = std::fabs(std::sqrt(gx * gx + sq(gy + 0.1f)) - 0.40f);
     d += 0.0022f * sat((0.10f - ring) / 0.06f) * smooth(0.0f, 0.02f, std::min(up, band)) * smooth(2.36f, 2.30f, y);
   }
-  // The cut: a deep slanting slot, up to the right, that opens to the front quarter.
+  // The cut: a slanting slot, up to the right. It runs all the way round as a dark channel between
+  // two metal lips, and goes deep at the front quarter.
   V3 cn = norm(V3(0.60f, 0.86f, 0.36f));
-  float slot = std::fabs(dot(p - V3(0.030f, 2.262f, 0.0f), cn)) - 0.0155f;
+  float across = std::fabs(dot(p - V3(0.030f, 2.262f, 0.0f), cn));
+  float slot = across - 0.0190f;
   V3 open = norm(V3(0.78f, -0.45f, 0.42f));
   slot = std::max(slot, -0.012f - dot(p - V3(0, 2.262f, 0), open));
   d = scut(d, slot, 0.006f);
-  if (slot < 0.010f && y > 2.10f) m = slot < 0.0075f ? METAL : m;
+  if (across < 0.0370f) d -= 0.005f, m = METAL;
+  d = scut(d, std::max(across - 0.0190f, -0.030f - wall), 0.004f);
+  if (across < 0.0180f) m = IRON;
   S out{d * 0.85f, m};
-  // Button on top.
-  out = uni(out, S{torus(p - V3(0, 2.428f, -0.004f), 0.020f, 0.0085f), METAL});
-  out = uni(out, S{sphere(p - V3(0, 2.462f, -0.004f), 0.0330f), METAL});
+  // Button on top, large enough to be seen from across the board.
+  out = uni(out, S{torus(p - V3(0, 2.410f, -0.004f), 0.038f, 0.0120f), METAL});
+  out = uni(out, S{sphere(p - V3(0, 2.460f, -0.004f), 0.0520f), METAL});
+  out.d *= WORN;
   return out;
 }
 
@@ -294,13 +311,13 @@ S crozier(V3 p) {
 Piece makeBishop() {
   Piece k;
   k.name = "bishop";
-  k.height = 2.50f;
+  k.height = 2.58f;
   k.radius = 0.44f;
   k.face = {0, 1.99f, 0.05f};
   k.faceSize = 0.78f;
   Part root{"root", "", {0, 0, 0}, {-0.45f, 0, -0.45f}, {0.45f, 1.29f, 0.45f}, skirt};
   Part tor{"torso", "root", WAIST, {-0.31f, 0.72f, -0.31f}, {0.31f, 1.80f, 0.31f}, torso};
-  Part hd{"head", "torso", NECK, {-0.19f, 1.68f, -0.23f}, {0.19f, 2.51f, 0.23f}, head};
+  Part hd{"head", "torso", NECK, {-0.23f, 1.68f, -0.25f}, {0.23f, 2.60f, 0.25f}, head};
   hd.detail = 1.8f, hd.tris = 1.8f;
   k.parts = {root, tor, hd};
   auto box3 = [](Part &p, V3 a, V3 b, float r) {

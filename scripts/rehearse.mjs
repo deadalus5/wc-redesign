@@ -15,7 +15,7 @@ const by = opt('by', 'kqbnrp');
 const on = opt('on', 'qbnrp');
 const black = args.includes('--black');
 // (The stone is measured by the corners of its simplest mesh, which can be a hand away on a flat wall.)
-const MISS = 0.22;
+const MISS = 0.23;
 
 const cases = [];
 for (const a of by) for (const v of on) for (const w of WAYS[a]) {

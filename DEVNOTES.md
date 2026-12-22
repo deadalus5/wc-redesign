@@ -140,6 +140,10 @@ to the sides to show what they lay on; `.build/sculpt check king` must say "all 
   a centimetre, no more, so there is still cloth to see once the arm moves.
 - `scaled(k, f)` at the end of a `make...()` sets the final size; heights as built are in
   "Measured". `HEIGHTS` in `src/sequence/figures.ts` (where blows are aimed) goes with them.
+- **Judge trim from behind.** What tells the pieces apart from the player's own seat is metal seen
+  from above and behind: the horse's mane and neck rings, the bishop's ball, the cut that runs all
+  round his mitre and the cross on his back, the queen's open leaves, the king's cross and rim, the
+  tower's two rings. The owner asked for these to be bold; do not thin them.
 - `tests/pieces.test.ts` catches an open or inside-out lump by its volume.
 
 ## In the game
@@ -152,7 +156,9 @@ picture; shadows and the mirror take the cheap one. `StoneLook` (`IVORY`, `OBSID
 differs between the armies. A crack is a sphere in carved space within which veins open
 (`Actor.crack`). The baked shade belongs to the carved pose and fades as a piece leaves it. The
 ember in the eyes of a woken piece comes from the mask near by and, when a pixel is too coarse
-for that, from the position of the eye itself (`uEye`).
+for that, from the position of the eye itself (`uEye`). `trimLeaf` lets part of the metal's colour
+show without a reflection: bare gold mirrors the dark hall and looks brown from behind. The horse's
+eyes are metal too (`uEyeGilt`).
 
 **Light** (`src/render/lighting.ts`). Two directional lights are there for the figures, the black
 army's faces above all; the board and its frame take only a third of them (`FIGURE_LIGHT_ON_BOARD` in
@@ -209,8 +215,8 @@ them in full). Stockfish is GPL v3: keep `public/engine/Copying.txt` and the CRE
 
 Machine: Apple M5 Max; test browser at 60 Hz, 3200 x 1800 unless noted.
 
-- Heights / base radii, metres: pawn 1.49 / 0.37, rook 1.72 / 0.46, knight 1.95 / 0.46, bishop
-  2.18 / 0.38, queen 2.37 / 0.46, king 2.64 / 0.48.
+- Heights / base radii, metres: pawn 1.49 / 0.37, rook 1.71 / 0.46, knight 1.95 / 0.46, bishop
+  2.24 / 0.38, queen 2.36 / 0.46, king 2.67 / 0.48.
 - Seconds a capture takes: king cleave 7.3-8.8, behead 7.9-9.2; queen throat 6.3-7.2, crush
   6.8-7.7; bishop crook 7.7-9.2, whirl 6.7-8.2; knight trample 7.5-8.0, descend 6.0-6.6; rook ram
   5.0-8.0, topple 6.7-9.3; pawn bash 6.1, uppercut 6.0. The beat at the killing blow adds about
@@ -220,7 +226,8 @@ Machine: Apple M5 Max; test browser at 60 Hz, 3200 x 1800 unless noted.
   before the warm-up covered it). Warm-up 1.26 s, about 1.1 of it compiling shaders.
 - Renderer after loading: 91 geometries, 117 textures, 46 programs; unchanged after 120 scripted
   moves and (118 textures) after 167 moves of the engine against itself.
-- `rehearse.mjs`: 334 fights, both armies, no blow more than 0.22 m from its stone.
+- `rehearse.mjs`: 334 fights, both armies, no blow more than 0.22 m from its stone (before the trim was
+  enlarged; the limit is now 0.23, as re-meshing the tower moved its nearest corner by 5 mm).
 - Size: `public/assets` is 72 MB; the pieces are 18 of it. A touch device loads the geometry and
   the 6.5 MB in `lite/`.
 

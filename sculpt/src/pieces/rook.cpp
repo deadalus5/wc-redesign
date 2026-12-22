@@ -133,7 +133,7 @@ S crown(V3 p) {
   float d = smax(r - 0.283f, std::fabs(p.y - 1.150f) - 0.0285f, 0.006f);
   S out{d, STONE};
   V3 t(p.x, p.y - 1.138f, p.z);
-  out = uni(out, S{torus(t, 0.290f, 0.0155f), METAL});
+  out = uni(out, S{torus(t, 0.292f, 0.0225f), METAL});
   // Corbels: three stepped rolls each, with pointed arches between.
   const float N = 18;
   float s = std::round(a / (TAU / N));
@@ -167,7 +167,7 @@ S crown(V3 p) {
   par = smax(par, -(well + 0.004f * sat(flag)), 0.006f);
   out = uni(out, S{par, STONE}, 0.004f);
   // String course under the merlons.
-  float string = torus(V3(p.x, p.y - 1.462f, p.z), Rp + 0.002f, 0.0150f);
+  float string = torus(V3(p.x, p.y - 1.462f, p.z), Rp + 0.004f, 0.0235f);
   out = uni(out, S{string, METAL});
   // Six merlons with weathered caps and a loop in each.
   const float M = 6;
@@ -260,7 +260,7 @@ Piece makeRook() {
   Part root{"root", "", {0, 0, 0}, {-0.47f, 0, -0.47f}, {0.47f, 0.41f, 0.47f}, foot};
   Part dr{"drum", "root", {0, 0.355f, 0}, {-0.375f, 0.345f, -0.375f}, {0.375f, 0.875f, 0.375f}, drum};
   Part ey{"eyes", "drum", {0, CUT1, 0}, {-0.32f, 0.830f, -0.32f}, {0.32f, 1.125f, 0.32f}, eyes};
-  Part cr{"crown", "eyes", {0, CUT2, 0}, {-0.42f, 1.115f, -0.42f}, {0.42f, 1.725f, 0.42f}, crown};
+  Part cr{"crown", "eyes", {0, CUT2, 0}, {-0.43f, 1.110f, -0.43f}, {0.43f, 1.725f, 0.43f}, crown};
   Part gt{"gate", "drum", {0, 0.60f, 0.236f}, {-0.135f, 0.345f, 0.215f}, {0.135f, 0.815f, 0.265f}, portcullis};
   Part rm{"ram", "drum", {0, 0.520f, 0}, {-0.135f, 0.42f, -0.255f}, {0.135f, 0.62f, 0.235f}, ram};
   rm.tris = 1.6f, rm.detail = 1.2f, gt.tris = 1.3f;

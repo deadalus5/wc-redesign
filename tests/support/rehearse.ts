@@ -11,7 +11,7 @@ import { openHall, type Hall } from './hall';
 import { position, WAYS } from './positions';
 
 /** The farthest a blow may land from the stone it was meant for, metres (measured to the corners of its simplest mesh). */
-export const MISS = 0.22;
+export const MISS = 0.23;
 
 export interface Played {
   event: MoveEvent;

@@ -138,7 +138,7 @@ S body(V3 p) {
   // Collar where the neck rises: low on the breast, high on the withers.
   V3 r = turnX(p - V3(0, 1.095f, -0.028f), -0.34f);
   float ra = std::atan2(r.x, r.z);
-  float cr = torusE(r, V2(0.166f, 0.214f), 0.0235f);
+  float cr = torusE(r, V2(0.168f, 0.216f), 0.0300f);
   float cu = 2 * fract(ra / TAU * 30) - 1;
   cr += 0.0085f * (1 - std::sqrt(std::max(0.0f, 1 - 0.94f * cu * cu)));
   // The cloth is cut to the same slant.
@@ -146,8 +146,8 @@ S body(V3 p) {
   float plug = ellipsoid(p - V3(0, 1.010f, -0.035f), V3(0.150f, 0.150f, 0.185f));
   out = uni(out, S{plug, STONE});
   out = uni(out, S{cr * 0.85f, POLISH});
-  out = uni(out, S{torusE(r + V3(0, 0.030f, 0), V2(0.178f, 0.226f), 0.0110f), METAL});
-  out = uni(out, S{torusE(r - V3(0, 0.026f, 0), V2(0.156f, 0.203f), 0.0100f), METAL});
+  out = uni(out, S{torusE(r + V3(0, 0.036f, 0), V2(0.184f, 0.232f), 0.0175f), METAL});
+  out = uni(out, S{torusE(r - V3(0, 0.034f, 0), V2(0.160f, 0.207f), 0.0165f), METAL});
   // Tail down the back.
   if (p.z < 0) {
     float ty = p.y;
@@ -202,7 +202,7 @@ S neck(V3 p) {
   float mane = smax(ax - th + strand, up - height, 0.010f);
   mane = std::max(mane, -up - 0.035f);
   mane = std::max(mane, std::max(-0.045f - t, t - 1.17f));
-  out = uni(out, S{mane * 0.70f, STONE});
+  out = uni(out, S{mane * 0.70f, METAL});
   // Plaited band along the foot of the mane.
   float br = std::sqrt(sq(up - 0.002f) + sq(ax - 0.034f)) - 0.0095f + 0.0025f * std::cos(t * 160);
   br = std::max(br, std::max(-0.02f - t, t - 1.10f));
@@ -256,7 +256,8 @@ S skull(V3 p) {
   float up = std::max(ellipsoid(e, V3(0.049f, 0.052f, 0.066f)), -(e.y - 0.016f - 0.20f * e.z));
   float lo = std::max(ellipsoid(e, V3(0.046f, 0.050f, 0.062f)), e.y + 0.026f - 0.10f * e.z);
   float eye = std::min(ball, std::min(up, lo));
-  if (ball < d && ball <= up && ball <= lo && pr < 0.030f && e.x > 0) mat = EYE;
+  // All of the ball is metal; the iris is an eye as well, so that it can light up.
+  if (ball < d && ball <= up && ball <= lo) mat = pr < 0.030f && e.x > 0 ? EYE : METAL;
   d = smin(d, eye, 0.008f);
   float brow = bezierTube(m, {0.118f, 0.134f, 0.205f}, {0.164f, 0.148f, 0.290f}, {0.138f, 0.078f, 0.372f}, 0.018f, 0.012f);
   d = smin(d, brow, 0.038f);
@@ -296,7 +297,7 @@ S skull(V3 p) {
     V3 a0(0.020f * i, 0.170f, -0.03f), a1(0.040f * i, 0.245f, 0.12f), a2(0.052f * i + 0.010f, 0.196f, 0.300f + 0.02f * (i == 0));
     fk = smin(fk, bezierTube(h, a0, a1, a2, 0.034f, 0.008f), 0.010f);
   }
-  out = uni(out, S{fk * 0.9f, STONE}, 0.006f);
+  out = uni(out, S{fk * 0.9f, METAL}, 0.006f);
   // Bridle.
   S hd = out;
   auto strap = [&](float across, float along, float half, float lift) {

@@ -229,7 +229,7 @@ S crown(V3 p) {
     if (gem < 0.3f) m = METAL;
   }
   // Rolled rim.
-  float rim = torusE(c - V3(0, 2.415f, 0), V2(0.198f, 0.198f), 0.0150f);
+  float rim = torusE(c - V3(0, 2.415f, 0), V2(0.201f, 0.201f), 0.0225f);
   S out{d * 0.8f, m};
   out = uni(out, S{rim, METAL});
   // Points round the rim: low buds between the ribs.
@@ -237,7 +237,7 @@ S crown(V3 p) {
   float s = std::round(u - 0.5f) + 0.5f;
   for (int i = -1; i <= 1; i++) {
     float an = (s + i) / 8 * TAU;
-    V3 q = c - V3(std::sin(an) * 0.198f, 2.432f, std::cos(an) * 0.198f);
+    V3 q = c - V3(std::sin(an) * 0.201f, 2.438f, std::cos(an) * 0.201f);
     bud = std::min(bud, ellipsoid(q, V3(0.017f, 0.026f, 0.017f)));
   }
   out = uni(out, S{bud, POLISH}, 0.006f);
@@ -246,15 +246,15 @@ S crown(V3 p) {
   cap += 0.007f * (1 - pipe(u * 2));
   out = uni(out, S{std::max(cap * 0.85f, 2.39f - y), POLISH});
   // Orb and cross.
-  out = uni(out, S{sphere(c - V3(0, 2.498f, 0), 0.030f), METAL}, 0.008f);
-  V3 q = c - V3(0, 2.608f, 0);
-  const float K = 0.088f;
+  out = uni(out, S{sphere(c - V3(0, 2.500f, 0), 0.036f), METAL}, 0.008f);
+  V3 q = c - V3(0, 2.636f, 0);
+  const float K = 0.114f;
   float x2 = crossPattee(V2(q.x / K, q.y / K), 0.13f) * K;
-  float cr = extrude(x2, q.z, 0.0225f, 0.006f);
+  float cr = extrude(x2, q.z, 0.0290f, 0.006f);
   float inner = crossPattee(V2(q.x / (K * 0.80f), q.y / (K * 0.80f)), 0.06f) * K;
   if (std::fabs(q.z) > 0.012f) cr += 0.004f * smooth(0.004f, -0.002f, inner);
   out = uni(out, S{cr * 0.9f, METAL});
-  out = uni(out, S{sphere(V3(q.x, q.y, std::fabs(q.z) - 0.020f), 0.015f), METAL}, 0.004f);
+  out = uni(out, S{sphere(V3(q.x, q.y, std::fabs(q.z) - 0.026f), 0.019f), METAL}, 0.004f);
   return out;
 }
 
@@ -372,7 +372,7 @@ S sword(V3 p) {
 Piece makeKing() {
   Piece k;
   k.name = "king";
-  k.height = 2.75f;
+  k.height = 2.81f;
   k.radius = 0.50f;
   k.face = {0, 2.05f, 0.08f};
   k.faceSize = 0.80f;
@@ -380,7 +380,7 @@ Piece makeKing() {
 
   Part root{"root", "", {0, 0, 0}, {-0.51f, 0, -0.51f}, {0.51f, 1.31f, 0.51f}, skirt};
   Part tor{"torso", "root", WAIST, {-0.46f, 0.32f, -0.46f}, {0.46f, 1.91f, 0.40f}, torso};
-  Part hd{"head", "torso", NECK, fromHead({-0.225f, 1.62f, -0.225f}), fromHead({0.225f, 2.71f, 0.285f}), headPlaced};
+  Part hd{"head", "torso", NECK, fromHead({-0.245f, 1.62f, -0.245f}), fromHead({0.245f, 2.77f, 0.285f}), headPlaced};
   hd.detail = 1.8f;
   hd.tris = 1.8f;
   k.parts = {root, tor, hd};
