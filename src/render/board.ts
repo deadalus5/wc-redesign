@@ -58,6 +58,13 @@ export interface BoardMaterials {
   dark: THREE.MeshStandardMaterial;
 }
 
+/**
+ * The two directional lights are there for the figures, the black army's faces above all. On
+ * polished marble they would lie as a sheen that drowns the squares when seen from low down.
+ */
+const FIGURE_LIGHT = 'getDirectionalLightInfo( directionalLight, directLight );';
+const FIGURE_LIGHT_ON_BOARD = 0.35;
+
 const DIRECT_SPECULAR = 'vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );';
 
 /**
@@ -72,7 +79,10 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
       if (!src.includes(token)) throw new Error(`board material: shader chunk ${token} not found`);
     };
     const pars = THREE.ShaderChunk.lights_physical_pars_fragment;
+    const lights = THREE.ShaderChunk.lights_fragment_begin;
     need(pars, DIRECT_SPECULAR);
+    need(lights, FIGURE_LIGHT);
+    need(shader.fragmentShader, '#include <lights_fragment_begin>');
     need(shader.fragmentShader, '#include <lights_physical_pars_fragment>');
     need(shader.fragmentShader, '#include <lights_fragment_end>');
     need(shader.vertexShader, '#include <begin_vertex>');
@@ -90,6 +100,7 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
         '#include <lights_physical_pars_fragment>',
         pars.replace(DIRECT_SPECULAR, `PhysicalMaterial boardDirect = material;\n\tboardDirect.roughness = max( material.roughness, ${floor.toFixed(3)} );\n\tvec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, boardDirect );`),
       )
+      .replace('#include <lights_fragment_begin>', lights.replace(FIGURE_LIGHT, `${FIGURE_LIGHT}\n\t\tdirectLight.color *= ${FIGURE_LIGHT_ON_BOARD.toFixed(3)};`))
       .replace(
         '#include <lights_fragment_end>',
         /* glsl */ `#include <lights_fragment_end>
@@ -105,7 +116,7 @@ function softenLightHighlights(material: THREE.MeshStandardMaterial, floor = 0.4
 	}`,
       );
   };
-  material.customProgramCacheKey = () => `board-v3-${floor}`;
+  material.customProgramCacheKey = () => `board-v4-${floor}`;
 }
 
 export async function loadBoardMaterials(quality: TextureQuality = {}): Promise<BoardMaterials> {

@@ -26,6 +26,8 @@ walking, only great weights that rock, grind, slide and fall.
 | Queen | A points-and-pearls crown over a flared gown | Sweeps away at speed and is still at once | Takes it by the throat, lifts it off the board and drives it down into the floor; or spins it round with the back of her hand and breaks it with both fists |
 | King | The tallest, under the cross, both hands on his sword | One heavy heave after another | Hacks an arm off, then cleaves it from the crown down; or takes its head off and pushes over what is left |
 
+![A king has just cleaved a rook from the battlements down](docs/fight.jpg)
+
 The fights run six to nine seconds. Stone chips where a blow lands, cracks run from the place,
 weapons and arms are torn off, and what is left goes to pieces as real rigid bodies. A pawn that
 crosses the board cracks open and something greater rises through the floor. A mated king lets

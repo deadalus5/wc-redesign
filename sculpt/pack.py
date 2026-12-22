@@ -207,6 +207,30 @@ def order_vertices(idx, *arrays):
     return new[idx], [a[old] for a in arrays]
 
 
+def eye_of(parts, vt, idx, mask, sample):
+    """Where a piece looks out of: the middle of its left eye and how far the eye reaches round it, metres.
+
+    Read off the baked masks (an eye is metal and iron at once), so it follows the sculpt.
+    """
+    looks = [i for i, part in enumerate(parts) if part["name"] in ("head", "eyes")]
+    tri = idx[np.isin(vt["part"][idx[:, 0]], looks)]
+    w = np.random.default_rng(1).dirichlet((1, 1, 1), 24)
+    p = np.einsum("sc,tcd->tsd", w, vt["p"][tri].astype(np.float64)).reshape(-1, 3)
+    uv = np.einsum("sc,tcd->tsd", w, vt["uv"][tri].astype(np.float64)).reshape(-1, 2)
+    m = sample(mask, uv)
+    lit = np.minimum(m[:, 0], m[:, 1]) > 215
+    # (A tower has loops all round; it looks out of the front ones.)
+    lit &= p[:, 2] > 0.6 * p[lit, 2].max()
+    a, b, c = (vt["p"][tri[:, k]].astype(np.float64) for k in range(3))
+    area = np.repeat(np.linalg.norm(np.cross(b - a, c - a), axis=1), len(w))[lit]
+    q = p[lit]
+    q[:, 0] = np.abs(q[:, 0])
+    middle = (q * area[:, None]).sum(0) / area.sum()
+    # An eye is a disc and a loop is a slit: the middle one of the three extents is what is seen of either.
+    reach = np.sort(np.sqrt(((q - middle) ** 2 * area[:, None]).sum(0) / area.sum()))[1] * 2
+    return [round(float(x), 4) for x in (*middle, reach)]
+
+
 def pack(raw, out, name):
     raw, out = Path(raw), Path(out)
     meta = json.loads((raw / f"{name}.json").read_text())
@@ -240,6 +264,8 @@ def pack(raw, out, name):
         i, j = x.astype(int), y.astype(int)
         a, c = (x - i)[:, None], (y - j)[:, None]
         return (img[j, i] * (1 - a) + img[j, i + 1] * a) * (1 - c) + (img[j + 1, i] * (1 - a) + img[j + 1, i + 1] * a) * c
+
+    meta["eye"] = eye_of(meta["parts"], vt, idx, mask, sample)
 
     # Per-vertex shading for distant views: averaged over the triangles round each vertex.
     tri_uv = vt["uv"][idx]
@@ -345,7 +371,7 @@ def pack(raw, out, name):
         im.resize((im.width // 2, im.height // 2), Image.Resampling.BOX).save(lite / f"{name}_{kind}.webp", quality=q, method=5)
         made.append((out / f"{name}_{kind}.webp").stat().st_size // 1024)
     return (
-        f"{name:7s} whole {len(idx)}/{len(mid)}/{len(low)} tris on {len(pos)} verts | broken {len(outer)}+{len(inner)} tris on {len(P)} verts, "
+        f"{name:7s} eye {meta['eye']} | whole {len(idx)}/{len(mid)}/{len(low)} tris on {len(pos)} verts | broken {len(outer)}+{len(inner)} tris on {len(P)} verts, "
         f"{len(chunks)} chunks, {lost * 1e6:.1f} cm3 dropped | {size[1] // 1024} KB packed ({size[0] // 1024} raw), textures {made} KB"
     )
 

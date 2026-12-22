@@ -61,6 +61,15 @@ describe('the six designs', () => {
         expect(new Set(t.parts.map((p) => p.name)).size).toBe(t.parts.length);
       });
 
+      it('looks out of its own face', () => {
+        // (The shader lights this eye and its mirror image.)
+        expect(t.eye.x).toBeGreaterThan(0.03);
+        expect(Math.abs(t.eye.y - t.marks.eyes.y)).toBeLessThan(0.03);
+        expect(t.eye.z).toBeGreaterThan(0.1);
+        expect(t.eye.w).toBeGreaterThan(0.003);
+        expect(t.eye.w).toBeLessThan(0.06);
+      });
+
       it('has sound triangles in every level of detail', () => {
         const total = t.whole.getAttribute('position').count;
         const index = t.whole.index!.array;

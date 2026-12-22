@@ -128,7 +128,9 @@ primitives. Part tree: `root` (base and skirts) > `torso` > `head`, arms (`lUppe
    marks), the shade in the hollows, and masks (metal, iron, polish, wear).
 2. `pack.py`: breaks each part along warped cells into closed lumps (manifold3d), 89 to 187 a
    piece, with volumes, hulls and which lump touches which; writes `<name>.wcr` (gzipped,
-   delta-coded, 0.9 to 1.5 MB) and the textures, plus half-size ones for touch devices.
+   delta-coded, 0.9 to 1.5 MB) and the textures, plus half-size ones for touch devices. It also
+   measures where the eyes are, for the shader. (`sculpt/raw` keeps step 1's output, so a change
+   to the packer alone takes 3 s: run the `uv` line of the script.)
 
 Look at a sculpt before building it: `cd sculpt && ./build.sh && .build/sculpt preview king out.png
 --views=front,quarter,side,mid --cell=0.004 --w=480 --h=900`; `--pose=apart` draws the limbs off
@@ -148,7 +150,13 @@ float texture (`GroupField`), rows being parts for a whole piece and lumps for a
 skinning, one draw call a piece. `Actor.choose` picks the level of detail by the size in the
 picture; shadows and the mirror take the cheap one. `StoneLook` (`IVORY`, `OBSIDIAN`) is all that
 differs between the armies. A crack is a sphere in carved space within which veins open
-(`Actor.crack`). The baked shade belongs to the carved pose and fades as a piece leaves it.
+(`Actor.crack`). The baked shade belongs to the carved pose and fades as a piece leaves it. The
+ember in the eyes of a woken piece comes from the mask near by and, when a pixel is too coarse
+for that, from the position of the eye itself (`uEye`).
+
+**Light** (`src/render/lighting.ts`). Two directional lights are there for the figures, the black
+army's faces above all; the board takes only a third of them (`FIGURE_LIGHT_ON_BOARD` in
+`board.ts`), or its squares drown in a sheen when seen from low down.
 
 **Posing** (`src/pieces/rig.ts`, `src/anim`). `Rig` turns parts on their joints or places them
 outright, and solves two-bone arms. `Score` is a performance for one piece, in seconds:

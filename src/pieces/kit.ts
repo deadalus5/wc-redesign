@@ -47,6 +47,8 @@ export interface PieceTemplate {
   index: Map<string, number>;
   /** Named points at rest: grips, joints, eyes, tips. */
   marks: Record<string, THREE.Vector3>;
+  /** The middle of its left eye at rest (the right one mirrors it), and how far the eye reaches. */
+  eye: THREE.Vector4;
   /** Metres. */
   height: number;
   /** Of its base. */
@@ -82,6 +84,7 @@ interface PackedMeta {
   radius: number;
   parts: { name: string; parent: number; pivot: [number, number, number]; axis: [number, number, number] }[];
   marks: Record<string, [number, number, number]>;
+  eye: [number, number, number, number];
   lo: [number, number, number];
   span: [number, number, number];
   chunks: { bone: number; volume: number; centre: [number, number, number]; hull: [number, number, number][]; near: number[] }[];
@@ -222,6 +225,7 @@ export function unpack(type: PieceType, raw: ArrayBuffer, maps: PieceTemplate['m
     parts,
     index: new Map(parts.map((p, i) => [p.name, i])),
     marks: Object.fromEntries(Object.entries(meta.marks).map(([k, v]) => [k, vec(v)])),
+    eye: new THREE.Vector4(...meta.eye),
     height: meta.height,
     radius: meta.radius,
     whole,

@@ -51,7 +51,7 @@ export class Actor {
     seed: THREE.Vector3,
   ) {
     this.heft = HEFT[type];
-    this.materials = createStoneMaterials(shared, template.maps, look, seed);
+    this.materials = createStoneMaterials(shared, template, look, seed);
     this.rig = new Rig(template);
     this.field = new GroupField(template.parts.length);
     this.uniforms.tGroups.value = this.field.texture;

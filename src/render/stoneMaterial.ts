@@ -72,7 +72,7 @@ export const IVORY: StoneLook = {
   trimEnv: 3.0,
   stoneEnv: 1.0,
   iron: new THREE.Color(0.5, 0.48, 0.45),
-  ember: new THREE.Color(1.0, 0.5, 0.14),
+  ember: new THREE.Color(5.0, 1.9, 0.35),
   dust: new THREE.Color(0.74, 0.66, 0.6),
   scale: 1.0,
 };
@@ -102,7 +102,7 @@ export const OBSIDIAN: StoneLook = {
   trimEnv: 3.0,
   stoneEnv: 2.2,
   iron: new THREE.Color(0.34, 0.35, 0.375),
-  ember: new THREE.Color(1.0, 0.2, 0.05),
+  ember: new THREE.Color(5.0, 0.7, 0.1),
   dust: new THREE.Color(0.275, 0.25, 0.268),
   scale: 1.0,
 };
@@ -189,6 +189,7 @@ uniform vec3 uTrim;
 uniform vec3 uTrimSet;
 uniform vec3 uIron;
 uniform vec3 uEmber;
+uniform vec4 uEye;
 uniform vec4 uLife;
 uniform vec4 uCracks[ ${CRACKS} ];
 uniform vec3 uSeed;
@@ -347,7 +348,15 @@ const FRAGMENT_NORMAL = /* glsl */ `
 const FRAGMENT_EMISSIVE = /* glsl */ `
 {
   float flicker = 0.86 + 0.14 * sin( uTime * 7.3 + uSeed.x * 9.0 ) * sin( uTime * 4.1 + uSeed.y * 5.0 );
-  totalEmissiveRadiance += uEmber * stoneEye * uLife.x * flicker;
+  // Too far off for the map to show an eye, the ember is drawn where the eye is, never smaller
+  // than a pixel or two: that a piece has woken is seen from across the board.
+  float pixel = min( 0.7 * length( fwidth( vRest ) ), 0.025 );
+  float reach = max( uEye.w, 1.3 * pixel );
+  float spot = 1.0 - smoothstep( 0.6, 1.3, distance( vec3( abs( vRest.x ), vRest.yz ), uEye.xyz ) / reach );
+  float glow = max( stoneEye, 1.8 * spot * smoothstep( 0.25, 0.6, pixel / uEye.w ) );
+  // A tower's loops are many times the size of an iris: the fire in them is dimmer, and burns low.
+  float fire = clamp( 0.012 / uEye.w, 0.25, 1.0 ) * ( 1.35 - 0.95 * smoothstep( -0.09, 0.09, vRest.y - uEye.y ) );
+  totalEmissiveRadiance += uEmber * glow * fire * uLife.x * flicker;
 }
 `;
 
@@ -438,7 +447,7 @@ function lookUniforms(look: StoneLook): Record<string, THREE.IUniform> {
  * The materials of one piece. All pieces share one compiled program; each has its own uniform
  * values (where its stones are, its seed, its cracks).
  */
-export function createStoneMaterials(shared: StoneShared, maps: PieceTemplate['maps'], look: StoneLook, seed = new THREE.Vector3()): StoneMaterials {
+export function createStoneMaterials(shared: StoneShared, { maps, eye }: Pick<PieceTemplate, 'maps' | 'eye'>, look: StoneLook, seed = new THREE.Vector3()): StoneMaterials {
   const color = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }) as StoneMaterial;
   const uniforms: StoneUniforms = {
     ...lookUniforms(look),
@@ -451,6 +460,7 @@ export function createStoneMaterials(shared: StoneShared, maps: PieceTemplate['m
     uLife: { value: new THREE.Vector4(0, 0, 0, 0) },
     uCracks: { value: Array.from({ length: CRACKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uSeed: { value: seed.clone() },
+    uEye: { value: eye },
   };
   color.userData.stone = uniforms;
   color.onBeforeCompile = (shader) => {

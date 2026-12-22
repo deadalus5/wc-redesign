@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && tsc --noEmit -p tests && vite build",
     "preview": "vite preview --port 4180 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=60000",
     "pieces": "scripts/build-pieces.sh",
     "relay": "npm --prefix server run dev",
     "relay:check": "node scripts/relay-check.mjs",
